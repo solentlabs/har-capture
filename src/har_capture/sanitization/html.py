@@ -798,6 +798,7 @@ def _sanitize_pipe_value(
     values_context: list[str],
     value_index: int,
     all_values: list[str] | None = None,
+    commented: bool = False,
 ) -> str:
     """Process a single pipe-delimited value.
 
@@ -815,6 +816,7 @@ def _sanitize_pipe_value(
         values_context: Already-processed values (for adjacency detection)
         value_index: Position in the pipe-delimited string
         all_values: Full original value list (for FLAG mode context capture)
+        commented: The blob sits in commented-out script (marks the flag)
 
     Returns:
         Sanitized or preserved value string
@@ -867,13 +869,7 @@ def _sanitize_pipe_value(
                 return hasher.hash_sensitive_value(value, category)
             if heuristics == HeuristicMode.FLAG:
                 context = capture_pipe_context(all_values or [], value_index)
-                collector.flag_value(
-                    value,
-                    category,
-                    confidence,
-                    context,
-                    reason,
-                )
+                collector.flag_value(value, category, confidence, context, reason, commented=commented)
 
     # Preserve value (either not flagged, or flagged for review)
     return value
@@ -1518,6 +1514,7 @@ def _sanitize_html_impl(
         """
         fields = read_pipe_blob(html, blob)
         values = [raw for raw, _ in fields]
+        commented = in_comment(html, blob.start(), script_code)
         sanitized_values: list[str] = []
         edits: list[tuple[int, int, str]] = []
         for raw, at in fields:
@@ -1536,6 +1533,7 @@ def _sanitize_html_impl(
                 values_context=sanitized_values,
                 value_index=len(sanitized_values),
                 all_values=values,
+                commented=commented,
             )
             sanitized_values.append(result)
             if result != stripped:
@@ -1543,6 +1541,7 @@ def _sanitize_html_impl(
         return edits
 
     for variable_re in compile_script_variables(sensitive, "pipe_delimited"):
+        script_code = ScriptCode(html)
         edits = [edit for blob in variable_re.finditer(html) for edit in sanitize_pipe_blob(blob)]
         html = _apply_edits(html, edits)
 
@@ -2199,6 +2198,25 @@ def read_pipe_blob(text: str, blob: re.Match[str]) -> list[tuple[str, int]]:
             offset += len(part) + 1
     fields.append((field, field_at))
     return fields
+
+
+def in_comment(text: str, offset: int, code: ScriptCode) -> bool:
+    """Whether ``offset`` lies in a comment: a ``//`` line, an open ``/* … */`` or ``<!-- … -->``.
+
+    It must also lie outside script code, so a ``/*`` inside a string does
+    not make the code after it a comment.
+    """
+    if code.contains(offset):
+        return False
+    line_start = text.rfind("\n", 0, offset) + 1
+    if _LINE_COMMENT_START_RE.match(text, line_start, offset) is not None:
+        return True
+    return any(
+        text.rfind(opener, 0, offset) > text.rfind(closer, 0, offset) for opener, closer in _BLOCK_COMMENTS
+    )
+
+
+_BLOCK_COMMENTS = (("/*", "*/"), ("<!--", "-->"))
 
 
 def _apply_edits(text: str, edits: list[tuple[int, int, str]]) -> str:

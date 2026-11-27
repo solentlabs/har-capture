@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- **Fewer Netgear firmware values are offered for review.** With `--patterns network-device`, lease durations
+  (`0 days,1 Hours,0 minutes`, `38400 Seconds`), schedule times and days (`01:00a.m.`, `Sat. Sun.`), link states and
+  rates (`Link Down`, `100MFULL`), empty-address dashes (`---.---.---.---`) and Netgear firmware text found unchanged on
+  different owners' modems (`admin/password`, `USER DEFINED`, `North American`, the DOCSIS clock sample, status
+  sentences, Wi-Fi scan samples) are no longer flagged, and with `--heuristics redact` no longer replaced.
+- **Review items found only in commented-out script say so.** Most review items on a Netgear capture come from
+  commented-out firmware samples. When every copy of a flagged value in the capture sits in a comment, its reason now
+  ends with `(only in commented-out script)`, so these can be told apart at a glance. They are still offered.
+
 ## [0.19.2] - 2026-11-27
 
 ### Fixed

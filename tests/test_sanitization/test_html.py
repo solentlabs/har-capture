@@ -1462,6 +1462,28 @@ def test_pipe_blob_chain(case: dict) -> None:
     assert result == case["output"]
 
 
+FIRMWARE_TEXT_VALUES = _FIXTURE["firmware_text_cases"]["values"]
+
+
+@pytest.mark.parametrize("value", FIRMWARE_TEXT_VALUES)
+@pytest.mark.parametrize("heuristics", [HeuristicMode.FLAG, HeuristicMode.REDACT], ids=lambda mode: mode.name)
+def test_firmware_text_is_kept(value: str, heuristics: HeuristicMode) -> None:
+    """Firmware text identical across owners is neither flagged nor replaced in a blob."""
+    html = f"<script>var tagValueList = '0|{value}|1';</script>"
+    collector = RedactionCollector(hasher=Hasher.create(salt=None))
+
+    result = sanitize_html(
+        html,
+        salt=None,
+        custom_patterns=str(resolve_patterns_arg("network-device")),
+        collector=collector,
+        heuristics=heuristics,
+    )
+
+    assert result == html
+    assert collector.flagged == []
+
+
 REDACTED_PIPE_VALUE_CASES = _FIXTURE["redacted_pipe_value_cases"]["cases"]
 
 

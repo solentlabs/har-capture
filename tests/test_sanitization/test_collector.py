@@ -274,6 +274,25 @@ class TestRedactionCollectorFlagging:
         assert collector.flagged[0].status == RedactionStatus.FLAGGED
 
 
+class TestCommentedOnlyLabel:
+    """``label_commented_only`` ends a flagged item's reason with the label once."""
+
+    def test_labels_once_and_skips_values_no_longer_flagged(self) -> None:
+        """Labeling twice adds the label once; a value with no item is ignored."""
+        from har_capture.sanitization.collector import COMMENTED_ONLY_REASON
+
+        collector = RedactionCollector(hasher=Hasher.create("test-salt"))
+        collector.flag_value(
+            "Sample-Value-1", "credential", ConfidenceLevel.MEDIUM, "ctx", "why", commented=True
+        )
+
+        collector.label_commented_only({"Sample-Value-1", "never-flagged"})
+        collector.label_commented_only({"Sample-Value-1"})
+
+        assert collector.commented_flags == {"Sample-Value-1"}
+        assert [f.reason for f in collector.flagged] == ["why" + COMMENTED_ONLY_REASON]
+
+
 class TestRedactionCollectorToReport:
     """Tests for to_report method."""
 

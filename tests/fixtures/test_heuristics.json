@@ -711,6 +711,46 @@
     {
       "value": "1108 ~ 2987",
       "id": "numeric_range"
+    },
+    {
+      "value": "0 days,1 Hours,0 minutes",
+      "id": "lease_duration"
+    },
+    {
+      "value": "38400 Seconds",
+      "id": "lease_seconds"
+    },
+    {
+      "value": "01:00a.m.",
+      "id": "schedule_time_am"
+    },
+    {
+      "value": "04:00p.m.",
+      "id": "schedule_time_pm"
+    },
+    {
+      "value": "Sat. Sun.",
+      "id": "schedule_days"
+    },
+    {
+      "value": "Link Down",
+      "id": "link_state"
+    },
+    {
+      "value": "100MFULL",
+      "id": "link_rate_duplex"
+    },
+    {
+      "value": "145M",
+      "id": "link_rate"
+    },
+    {
+      "value": "---.---.---.---, ---.---.---.---",
+      "id": "empty_address_dashes"
+    },
+    {
+      "value": "0, 0, 0<br>, ,",
+      "id": "counter_list"
     }
   ],
   "ssid_like_cases": [
@@ -1297,6 +1337,30 @@
     {
       "value": "1108 ~ abc2987",
       "id": "range_with_a_word"
+    },
+    {
+      "value": "hunter2 days",
+      "id": "duration_with_a_word"
+    },
+    {
+      "value": "01:00a.m.x",
+      "id": "time_with_trailing_text"
+    },
+    {
+      "value": "Link Downstairs",
+      "id": "link_state_prefix"
+    },
+    {
+      "value": "12345678M",
+      "id": "rate_too_long"
+    },
+    {
+      "value": "---.---.---.--x",
+      "id": "dashes_with_a_letter"
+    },
+    {
+      "value": "0, 0, secret",
+      "id": "counter_list_with_a_word"
     }
   ]
 }

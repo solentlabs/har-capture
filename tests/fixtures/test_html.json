@@ -358,6 +358,11 @@
     ]
   },
 
+  "firmware_text_cases": {
+    "_comment": "Netgear firmware text byte-identical on modems of different owners (tagValueList.safe_values): pass 14 neither flags nor replaces it in a blob. Each value is placed between two fields; patterns: network-device.",
+    "values": ["admin/password", "USER DEFINED", "North American", "123 456 78 90:12:34 5678", "Cable modem is initializing.", "<br>Your setup looks fine. If you can", "ike2.4GHz", "Unknown-RSN(#8)   AES-CCMP"]
+  },
+
   "pipe_serial_cases": [
     {"input_html": "var tagValueList = 'enabled|SN-N6MAA10816|WPA3';",  "should_not_contain": "SN-N6MAA10816",  "should_contain": "SERIAL_",  "id": "pipe_serial_sn_dash"},
     {"input_html": "var tagValueList = 'active|S/N-ABC123456|locked';",  "should_not_contain": "S/N-ABC123456",  "should_contain": "SERIAL_",  "id": "pipe_serial_s_n_prefix"},

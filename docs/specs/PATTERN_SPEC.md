@@ -304,6 +304,9 @@ Examples of domain-specific safe values:
 - WiFi standards: `802.11ac`, `802.11n/ac`
 - Speed descriptions: `Up to 300 Mbps`, `1000 Mbps`
 - DOCSIS measurements: `30.8 dBmV`, `38.9 dB`, `5120 Ksym/sec`, `1108 ~ 2987`
+- Lease durations and schedules: `0 days,1 Hours,0 minutes`, `38400 Seconds`, `01:00a.m.`, `Sat. Sun.`
+- Link states and rates: `Link Down`, `100MFULL`, `145M`; empty addresses and counters: `---.---.---.---`,
+  `0, 0, 0<br>, ,`
 - Config filenames: `GatewaySettings1.bin`, `settings.cfg`
 - Hardware models: `C279T00-01`, `C3700-100NAS`
 - Netgear log events: `[admin login failure] from source 192.168.0.2`, `[DHCP IP: 192.168.0.9] to MAC address …` (the
@@ -354,6 +357,12 @@ Case-insensitive exact-match strings safe in pipe-delimited data. Domain-specifi
 Examples for `network-device`: `qam256`, `atdma`, `bpi+`, `honor mdd`, `dhcpclient`; and Netgear's factory words
 `readyshare` (the default USB share name) and `password` (the default admin password its help pages print), which would
 otherwise be offered for review as a network name or redacted as a password and then flagged wherever the word appears.
+
+A value enters this list as firmware text only when it is byte-identical on modems of different owners: Netgear's
+`admin/password` (the factory login `USBAdv_h.htm` prints), `USER DEFINED`, `North American`, the DOCSIS clock sample
+`123 456 78 90:12:34 5678`, the status sentences `Cable modem is initializing.` and
+`<br>Your setup looks fine. If you can`, and the WirelessRadar sample lines' `ike2.4GHz` and
+`Unknown-RSN(#8)   AES-CCMP`.
 
 ### Section: `script_variables`
 

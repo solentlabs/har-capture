@@ -72,6 +72,7 @@ The file is organized into 9 groups:
 1. **Pass 1b Propagation** — `_is_propagation_eligible()`, `_propagation_search_keys()`, `_propagate_redacted_values()`,
    `_propagate_whole_bodies()`, `_propagate_cookie_echoes()`, `find_collapsed_bodies()`
 1. **Pass 1d Surviving Copies** — `_flag_surviving_copies()`
+1. **Commented-Only Label** — `_label_commented_only()`, `in_comment()` ([section](#commented-only-label))
 1. **Main Entry Points** — `sanitize_entry()`, `sanitize_har()`, `sanitize_har_file()`
 1. **Pass 2** — `apply_user_redactions()`, `appears_sanitized()`
 
@@ -1730,6 +1731,24 @@ A confirmed item takes the placeholder the value already has, because its catego
 ([Category-to-Prefix Mapping](#category-to-prefix-mapping)). A run nobody reviewed records the undecided item, and
 `validate` fails that file ([VALIDATION_SPEC](VALIDATION_SPEC.md)); the sanitized file holds only placeholders, so
 `validate` has no way to find the copy by itself.
+
+### Commented-Only Label
+
+Netgear pages carry commented-out firmware samples of their blobs (`// var tagValueList = "4|0|NETGEAR |abcdefg|…"`),
+and pass 14 judges them like live blobs, so most of a Netgear capture's review items come from them: counted page by
+page across the CMM fleet, 3,544 of about 5,100 flagged values appear only in comments. On the 1,108 pages that hold
+both live and commented-out blobs, no unit-specific value appears in both: what the two share is firmware vocabulary,
+factory defaults, default LAN addresses and placeholders. A value in a comment is still offered, since that evidence
+comes mostly from captures sanitized before it was gathered, but its reason says where it sits
+(`_label_commented_only`).
+
+A value pass 14 flagged in a commented-out blob (`in_comment`: outside script code, and on a `//` line or inside an open
+`/* … */` or `<!-- … -->`) is a candidate. After the Pass 1d sweep, a candidate whose every copy in the capture's text
+(`_readable_text`: every string, and each JSON body's decoded strings) lies in a comment of the string that holds it has
+`(only in commented-out script)`, after a space, appended to its reason (`COMMENTED_ONLY_REASON`). A copy anywhere else
+(another page's live blob, page text, a header, a URL), or one only a decoded JSON body holds, keeps the label off. The
+label is a fact about where the copies are, not a judgment that the value is safe; the item is offered as before.
+`sanitize_html` run alone writes no label, since it sees one body.
 
 ### URL Credential Location Annotation
 

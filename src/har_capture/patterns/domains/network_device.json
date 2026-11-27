@@ -158,6 +158,26 @@
         "_comment": "Numeric ranges: 1108 ~ 2987 (OFDM active subcarriers)"
       },
       {
+        "regex": "^\\d+ days?,\\s*\\d+ hours?,\\s*\\d+ minutes?$|^\\d+ seconds?$",
+        "flags": ["IGNORECASE"],
+        "_comment": "Lease durations: 0 days,1 Hours,0 minutes; 38400 Seconds"
+      },
+      {
+        "regex": "^\\d{1,2}:\\d{2}\\s*[ap]\\.?m\\.?$|^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\\.?\\s*)+$",
+        "flags": ["IGNORECASE"],
+        "_comment": "Schedule times and days: 01:00a.m., Sat. Sun."
+      },
+      {
+        "regex": "^Link (?:Up|Down)$|^\\d{2,5}M(?:FULL|HALF)?$",
+        "flags": ["IGNORECASE"],
+        "_comment": "Ethernet link states and rates: Link Down, 100MFULL, 145M"
+      },
+      {
+        "regex": "^-{3}(?:\\.-{3}){3}(?:,\\s*-{3}(?:\\.-{3}){3})*$|^\\d+(?:,\\s*\\d+)*(?:<br\\s*/?>)?[\\s,]*$",
+        "flags": ["IGNORECASE"],
+        "_comment": "Empty address dashes and counter lists: ---.---.---.---, 0, 0, 0<br>, ,"
+      },
+      {
         "regex": "^(?:United States|United Kingdom|New Zealand|South Korea|North Korea|South Africa|Hong Kong|Saudi Arabia|Costa Rica|Puerto Rico|Czech Republic|Dominican Republic|El Salvador|Sri Lanka|[A-Z][a-z]+)$",
         "_comment": "Country/region names (router region settings)"
       },
@@ -186,7 +206,7 @@
   },
 
   "tagValueList": {
-    "_comment": "Network-device-specific safe values in pipe-delimited data (case-insensitive exact match). readyshare: Netgear's factory USB share name. password: Netgear's factory admin password, which help pages (BackupSettings_h.htm) print.",
+    "_comment": "Network-device-specific safe values in pipe-delimited data (case-insensitive exact match). readyshare: Netgear's factory USB share name. password: Netgear's factory admin password, which help pages (BackupSettings_h.htm) print. The Netgear firmware text below is byte-identical on modems of different owners (PATTERN_SPEC: firmware text): admin/password (USBAdv_h.htm's factory login), the DOCSIS clock sample, status sentences, and the WirelessRadar sample lines' ike2.4GHz and Unknown-RSN(#8) AES-CCMP.",
     "safe_values": [
       "atdma",
       "tdma",
@@ -209,7 +229,15 @@
       "fixed ip",
       "backup primary",
       "readyshare",
-      "password"
+      "password",
+      "admin/password",
+      "user defined",
+      "north american",
+      "123 456 78 90:12:34 5678",
+      "cable modem is initializing.",
+      "<br>your setup looks fine. if you can",
+      "ike2.4ghz",
+      "unknown-rsn(#8)   aes-ccmp"
     ]
   }
 }
