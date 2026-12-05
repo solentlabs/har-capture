@@ -3299,6 +3299,10 @@
         "Kitchen Tablet",
         "tulip"
       ]
-    }
+    },
+    {"id": "json_tel_uri_number", "patterns": "network-device", "entries": [{"request": {"method": "GET", "url": "https://192.168.0.1/api/v1/pho_phone_numbers", "headers": [], "queryString": []}, "response": {"status": 200, "headers": [], "content": {"mimeType": "application/json", "text": "{\"data\": {\"callnumber1\": \"&lt;tel:+4915198765432&gt;\"}}"}}}], "raw_findings": [{"severity": "warning", "reason": "tel: URI"}], "leaked": ["4915198765432"]},
+    {"id": "html_tel_uri_number", "entries": [{"request": {"method": "GET", "url": "https://192.168.0.1/voice.html", "headers": [], "queryString": []}, "response": {"status": 200, "headers": [], "content": {"mimeType": "text/html", "text": "<a href=\"tel:+1-555-010-0199\">call</a>"}}}], "raw_findings": [{"severity": "warning", "reason": "tel: URI"}], "leaked": ["555-010-0199"]},
+    {"id": "html_i18n_serial_label", "entries": [{"request": {"method": "GET", "url": "https://192.168.0.1/st_gateway.html", "headers": [], "queryString": []}, "response": {"status": 200, "headers": [], "content": {"mimeType": "text/html", "text": "<tr><th scope=\"row\" data-i18n=\"atg_serial_number\"></th><td class=\"col-xs-9\">123456789012345678</td></tr>"}}}], "raw_findings": [{"severity": "warning", "reason": "serial number"}], "leaked": ["123456789012345678"]},
+    {"id": "json_escaped_i18n_serial_label", "entries": [{"request": {"method": "GET", "url": "https://192.168.0.1/api/page", "headers": [], "queryString": []}, "response": {"status": 200, "headers": [], "content": {"mimeType": "application/json", "text": "{\"html\": \"<th data-i18n=\\\"atg_serial_number\\\"></th><td>123456789012345678</td>\"}"}}}], "raw_findings": [{"severity": "warning", "reason": "serial number"}], "leaked": ["123456789012345678"]}
   ]
 }

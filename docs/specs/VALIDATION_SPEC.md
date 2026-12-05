@@ -236,7 +236,11 @@ Detects PII patterns in response content text. Keyword-only: `has_sanitized_url_
 [static-asset option](SANITIZATION_SPEC.md#static-assets-and-example-addresses): with it, no MAC, IPv4 or IPv6 address
 is reported in a script, CSS or plain-text body, by the same `keeps_static_addresses()` decision), and
 `mac_group_patterns` (pre-compiled). A pattern whose regex names a `mac` group (the network-device `$001122334455` form)
-is reported as a potential real MAC, unless the match is a placeholder the allowlist recognizes.
+is reported as a potential real MAC, unless the match is a placeholder the allowlist recognizes. The active pattern
+file's `tel_number` match (the number of a `tel:` URI, which the sanitizer's pass 0 replaces) is reported as a phone
+number in a `tel:` URI; a domain that leaves `tel_number` out of `include_patterns` leaves it out of `validate` too. The
+IPv4 check skips a dotted quad glued by a dash to a version token (`is_dash_glued_version()`), as both sanitizer engines
+do.
 
 **Whole-body redaction guard.** The early return uses `is_fully_redacted()`, not `is_redacted()`. `is_redacted()` is a
 single-*value* predicate that matches its allowlist families with `re.search`, so at body scale a run of six or more

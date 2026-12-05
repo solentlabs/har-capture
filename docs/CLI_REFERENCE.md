@@ -166,9 +166,10 @@ har-capture sanitize INPUT.har --patterns network-device
   [Sanitization Spec — Static assets](specs/SANITIZATION_SPEC.md#static-assets-and-example-addresses).
 
 Interactive review of flagged values is always enabled. If no TTY is available, nobody is asked: the sanitized file
-records `review: no_tty`, a warning names the flagged count, and no report is written unless `--report` asks for one
-(`--report -` puts it on standard output); `validate` then fails that file until its flagged values are decided, from a
-terminal or with `--apply-review`. Every run records how its review ended in `log._har_capture.sanitization.review`.
+records `review: no_tty`, a warning names the flagged count as the last line of output (after the coverage summary, so a
+`tail` keeps it), and no report is written unless `--report` asks for one (`--report -` puts it on standard output);
+`validate` then fails that file until its flagged values are decided, from a terminal or with `--apply-review`. Every
+run records how its review ended in `log._har_capture.sanitization.review`.
 
 #### Size Limits
 

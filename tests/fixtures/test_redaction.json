@@ -363,6 +363,20 @@
       {"id": "not_a_mac",      "value": "02abc",             "placeholder": false}
     ]
   },
+  "dash_glued_version_cases": {
+    "_comment": "is_dash_glued_version(text, start): the dotted quad at the first occurrence of quad is a version's tail when it follows <alphanumeric>- and the token before the dash does not end a dotted number. Both engines, validate and check_for_pii keep such a quad.",
+    "cases": [
+      {"id": "letter_prefix",        "text": "S1TC-203.4.5.6",             "quad": "203.4.5.6",   "glued": true},
+      {"id": "second_of_pair",       "text": "S1TC-203.4.5.6 &amp; S1T2-203.4.5.7", "quad": "203.4.5.7", "glued": true},
+      {"id": "digit_prefix",         "text": "2024-1.22.3.44",             "quad": "1.22.3.44",   "glued": true},
+      {"id": "text_start",           "text": "x-203.0.113.9",              "quad": "203.0.113.9", "glued": true},
+      {"id": "range_second_address", "text": "10.1.2.3-10.1.2.254",        "quad": "10.1.2.254",  "glued": false},
+      {"id": "spaced_dash",          "text": "wan - 203.0.113.9",          "quad": "203.0.113.9", "glued": false},
+      {"id": "no_dash",              "text": "wan 203.0.113.9",            "quad": "203.0.113.9", "glued": false},
+      {"id": "dash_at_start",        "text": "-203.0.113.9",               "quad": "203.0.113.9", "glued": false},
+      {"id": "symbol_before_dash",   "text": "#-203.0.113.9",              "quad": "203.0.113.9", "glued": false}
+    ]
+  },
   "network_value_regex_cases": {
     "_comment": "The shared value regexes both engines (HTML passes 4-6 and 11, and the JSON/text string patterns) and validate use: matches are the substrings found, in order. For ipv6 a candidate counts only when is_ipv6_host_address accepts it, so clock times, MACs and the constants :: and ::1 are not host addresses. pii.json mirrors public_ip, ipv6 and email verbatim for check_for_pii.",
     "cases": [

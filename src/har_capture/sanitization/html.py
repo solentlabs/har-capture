@@ -48,6 +48,7 @@ from har_capture.patterns.redaction import (
     credential_value_action,
     ipv6_host_spans,
     is_constant_mac,
+    is_dash_glued_version,
     is_ipv6_host_address,
     is_redacted,
     is_stand_in,
@@ -259,12 +260,26 @@ SSID_OPTION_RE = re.compile(
 # next row's value. A bare `Serial` or `Serial ID` label counts only with a
 # separator after it (`Serial:`), so prose naming a serial port or number is
 # not a label.
+#
+# A label can also be an i18n key on an empty label element whose text the
+# page's script fills in from a language file (Technicolor CGA2121
+# `<th scope="row" data-i18n="atg_serial_number"></th><td>VALUE</td>`): a
+# `data-i18n` key ending in `serial` or `serial_number` (`serialnum`,
+# `serial-no`). That label runs through the label element's close and the
+# value element's opening tags and must be followed by the value itself, so
+# an empty value cell never lends the next row's.
 _SERIAL_LABELS = r"Serial\s*Number|SerialNum|Serial\s*No|Serial(?:\s*ID)?(?=\s*(?:</\w+>\s*)*[.:=])|SNo?|S/N"
+_SERIAL_I18N_LABEL = (
+    r"data-i18n=\\*[\"'][\w.-]*?serial(?:[_-]?(?:number|num|no))?\\*[\"'][^<>]*>"
+    r"\s*</\w+>\s*(?:<[A-Za-z][^<>]*>\s*)+(?=[a-zA-Z0-9\-_]*\d)"
+)
 _SERIAL_VALUE = r"(?=[a-zA-Z0-9\-_]*\d)(?!" + EMAIL_LOCAL_PART + "@" + EMAIL_DOMAIN + r")[a-zA-Z0-9\-_]{5,}"
 SERIAL_LABEL_RE = re.compile(
-    r"\b("
+    r"(\b(?:"
     + _SERIAL_LABELS
-    + r")\b(\s*(?:</\w+>\s*)*[.:\s=]*(?:<"
+    + r")\b|"
+    + _SERIAL_I18N_LABEL
+    + r")(\s*(?:</\w+>\s*)*[.:\s=]*(?:<"
     + _TAG_RUN
     + r">\s*)*)("
     + _SERIAL_VALUE
@@ -1308,7 +1323,11 @@ def _sanitize_html_impl(
 
     def replace_private_ip(match: re.Match[str]) -> str:
         ip = match.group(0)
-        if ip in preserved_ips or not is_private_ip_in_range(ip):
+        if (
+            ip in preserved_ips
+            or not is_private_ip_in_range(ip)
+            or is_dash_glued_version(match.string, match.start())
+        ):
             return ip
         collector.record_auto_redaction("private_ip")
         return hasher.hash_ip(ip, is_private=True)
@@ -1319,7 +1338,7 @@ def _sanitize_html_impl(
     def replace_public_ip(match: re.Match[str]) -> str:
         ip = match.group(0)
         # Validate it's actually an IP, not a version string
-        if not is_valid_ip_address(ip):
+        if not is_valid_ip_address(ip) or is_dash_glued_version(match.string, match.start()):
             return ip  # Preserve version strings
         collector.record_auto_redaction("public_ip")
         return hasher.hash_ip(ip, is_private=False)
@@ -2477,11 +2496,13 @@ def _fixture_text_findings(
             # no remediation. A constant MAC (broadcast, zero), a preserved
             # gateway address, a version string in dotted-quad shape, and an
             # IPv6 candidate that is not a host address (a MAC, a clock time,
-            # `::`, `::1`, a block name such as `2000::`) all stay in sanitized output.
+            # `::`, `::1`, a block name such as `2000::`), and a dotted quad glued
+            # by a dash to a version token (`S1TC-203.4.5.6`) all stay in sanitized output.
             if not _sanitizer_rewrites(pattern_name, matched_text, preserved_ips):
                 continue
-            if pattern_name in ("private_ip", "public_ip") and any(
-                start <= match.start() < end for start, end in ipv6_spans
+            if pattern_name in ("private_ip", "public_ip") and (
+                any(start <= match.start() < end for start, end in ipv6_spans)
+                or is_dash_glued_version(text, match.start())
             ):
                 continue
             yield pattern_name, matched_text, match.start()

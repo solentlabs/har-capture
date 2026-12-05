@@ -17,6 +17,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Review items found only in commented-out script say so.** Most review items on a Netgear capture come from
   commented-out firmware samples. When every copy of a flagged value in the capture sits in a comment, its reason now
   ends with `(only in commented-out script)`, so these can be told apart at a glance. They are still offered.
+- **Phone numbers in `tel:` links are redacted.** The number after `tel:` (`<tel:+4915198765432>`, as Technicolor
+  CGA6444VF voice pages list it beside the SIP address) becomes `tel:PHONE_<hash>`; it was kept and not flagged.
+  `validate` now reports one left in place.
+- **Router host-table client names are offered for review.** With `--patterns network-device`, values under `hostname`,
+  `HostName`, `host_name`, `alias` and `device_name` (the names LAN devices go by, such as `Galaxy-S-A52`) are flagged
+  for review instead of passing through unseen.
+- **A serial labeled only by a `data-i18n` key is redacted.** A serial in a table row whose label cell is empty markup
+  filled from a language file (`<th data-i18n="atg_serial_number"></th><td>…</td>`, Technicolor CGA2121) is now
+  replaced, and `validate` reports one left in place.
+- **Version strings joined by a dash are no longer rewritten as addresses.** A version such as `S1TC-203.4.5.6`
+  (Technicolor CGA4236 bootloader) is kept as written instead of becoming `S1TC-192.0.2.x`, and `validate` no longer
+  reports it. The second address of a range (`10.1.2.3-10.1.2.254`) is still redacted.
+- **The unreviewed-values warning is the last line `sanitize` prints.** Without a terminal, the warning that flagged
+  values were not reviewed came before the coverage summary, so reading only the end of the output missed it.
 
 ## [0.19.2] - 2026-11-27
 

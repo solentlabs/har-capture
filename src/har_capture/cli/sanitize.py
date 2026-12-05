@@ -213,6 +213,8 @@ def sanitize(
     # With standard output kept for the report, every message goes to standard
     # error: what a caller reads from the pipe is the report and nothing else.
     report_stream = sys.stdout
+    unreviewed = 0
+    result_path = ""
     with contextlib.redirect_stdout(sys.stderr) if stdout_reserved else contextlib.nullcontext():
         typer.echo(f"Sanitizing {input_file}...")
 
@@ -298,7 +300,9 @@ def sanitize(
 
                 if sanitization_report.flagged:
                     interactive.save_review(sanitization_report, result_path, ReviewOutcome.NO_TTY)
-                    interactive.warn_unreviewed(len(sanitization_report.flagged), result_path)
+                    # Warned last, after the coverage block, so the tail of the
+                    # output a script reads is the warning.
+                    unreviewed = len(sanitization_report.flagged)
                 else:
                     typer.echo()
                     typer.echo("No suspicious values found. All values were handled automatically.")
@@ -382,3 +386,5 @@ def sanitize(
         typer.echo("WARNING: Automated sanitization is best-effort.")
         typer.echo("Before sharing, review the .har file for any remaining sensitive data.")
         typer.echo()
+        if unreviewed:
+            interactive.warn_unreviewed(unreviewed, result_path)

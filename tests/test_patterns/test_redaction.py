@@ -52,6 +52,7 @@ from har_capture.patterns.redaction import (
     is_allowlisted,
     is_base64_credential,
     is_constant_mac,
+    is_dash_glued_version,
     is_fully_redacted,
     is_ipv6_host_address,
     is_mac_placeholder,
@@ -86,6 +87,7 @@ URL_PASSWORD_CASES = _FIXTURES["url_password_cases"]["cases"]
 BODY_ROUTE_CASES = _FIXTURES["body_route_cases"]["cases"]
 MAC_PLACEHOLDER_CASES = _FIXTURES["mac_placeholder_cases"]["cases"]
 NETWORK_VALUE_REGEX_CASES = _FIXTURES["network_value_regex_cases"]["cases"]
+DASH_GLUED_VERSION_CASES = _FIXTURES["dash_glued_version_cases"]["cases"]
 ITER_JSON_STRINGS_CASES = _FIXTURES["iter_json_strings_cases"]["cases"]
 CREDENTIAL_VALUE_ACTION_CASES = _FIXTURES["credential_value_action_cases"]["cases"]
 
@@ -120,6 +122,16 @@ class TestNetworkValueRegexes:
     def test_pii_json_mirrors_shared_regex(self, name: str) -> None:
         """check_for_pii reads pii.json; the pattern file must carry the shared regex verbatim."""
         assert load_pii_patterns()["patterns"][name]["regex"] == self._REGEXES[name].pattern
+
+
+class TestDashGluedVersion:
+    """A dotted quad glued by a dash to a version token is not an address, on every route."""
+
+    @pytest.mark.parametrize(
+        "case", DASH_GLUED_VERSION_CASES, ids=[c["id"] for c in DASH_GLUED_VERSION_CASES]
+    )
+    def test_glued(self, case: dict) -> None:
+        assert is_dash_glued_version(case["text"], case["text"].index(case["quad"])) is case["glued"]
 
 
 class TestCredentialValueAction:

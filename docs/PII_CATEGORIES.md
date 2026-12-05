@@ -99,14 +99,16 @@ john.doe@company.org → john.doe_e5f6a7b8@redacted.invalid
 
 ### Phone Numbers
 
-**Pattern:** Various formats (US, international)
+**Pattern:** the number of a `tel:` URI is replaced; a US/CA number written with a separator, parentheses or a leading
+`+` is offered for review, not replaced (a bare digit run is too often a counter or constant).
 
 **Examples:**
 
 ```text
-+1-555-123-4567  → PHONE_a1b2c3d4
-(555) 123-4567   → PHONE_e5f6a7b8
-555.123.4567     → PHONE_1a2b3c4d
+tel:+4915198765432  → tel:PHONE_a1b2c3d4   (replaced)
++1-555-123-4567     → offered for review
+(555) 123-4567      → offered for review
+555.123.4567        → offered for review
 ```
 
 ## Credentials

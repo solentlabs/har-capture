@@ -52,6 +52,7 @@ from har_capture.patterns import (
     is_base64_decodable_text,
     is_blank_query_value,
     is_constant_mac,
+    is_dash_glued_version,
     is_fully_redacted,
     is_ipv6_host_address,
     is_mac_placeholder,
@@ -1591,7 +1592,11 @@ def _redact_ip_addresses(value: str, hasher: Hasher | None, collector: Redaction
 
     def replace_private_ip(match: re.Match[str]) -> str:
         ip = match.group(0)
-        if ip in preserved_ips or not is_private_ip_in_range(ip):
+        if (
+            ip in preserved_ips
+            or not is_private_ip_in_range(ip)
+            or is_dash_glued_version(match.string, match.start())
+        ):
             return ip
         if collector:
             collector.record_auto_redaction("private_ip")
@@ -1603,7 +1608,7 @@ def _redact_ip_addresses(value: str, hasher: Hasher | None, collector: Redaction
     # Public IPs (non-private, non-localhost, non-reserved)
     def replace_public_ip(match: re.Match[str]) -> str:
         ip = match.group(0)
-        if not is_valid_ip_address(ip):
+        if not is_valid_ip_address(ip) or is_dash_glued_version(match.string, match.start()):
             return ip
         if collector:
             collector.record_auto_redaction("public_ip")
