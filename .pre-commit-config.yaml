@@ -5,6 +5,9 @@
 
 default_language_version:
   python: python3
+  # Pin Node for the markdownlint-cli2 hook. Unpinned, nodeenv installs the newest
+  # Node it can find, which can be a pre-release build it fails to install.
+  node: 22.23.5
 
 repos:
   # ==========================================================================
