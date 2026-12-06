@@ -7,11 +7,11 @@
       "description": "MAC addresses in colon or dash format (mirrors MAC_RE in redaction.py)"
     },
     "serial_number": {
-      "regex": "\\b(Serial\\s*Number|SerialNum|Serial\\s*No|Serial(?:\\s*ID)?(?=\\s*(?:</\\w+>\\s*)*[.:=])|SNo?|S/N)\\b(\\s*(?:</\\w+>\\s*)*[.:\\s=]*(?:<(?:=\\s*\\\\?\"[^\"]{0,2048}\"|=\\s*\\\\?'[^']{0,2048}'|[^<>\"'])*>\\s*)*)((?=[a-zA-Z0-9\\-_]*\\d)(?![A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\\.[A-Za-z]{2,}\\b)[a-zA-Z0-9\\-_]{5,})",
+      "regex": "(\\b(?:Serial\\s*Number|SerialNum|Serial\\s*No|Serial(?:\\s*ID)?(?=\\s*(?:</\\w+>\\s*)*[.:=])|SNo?|S/N)\\b|data-i18n=\\\\*[\\\"'][\\w.-]*?serial(?:[_-]?(?:number|num|no))?\\\\*[\\\"'][^<>]*>\\s*</\\w+>\\s*(?:<[A-Za-z][^<>]*>\\s*)+(?=[a-zA-Z0-9\\-_]*\\d))(\\s*(?:</\\w+>\\s*)*[.:\\s=]*(?:<(?:=\\s*\\\\?\"[^\"]{0,2048}\"|=\\s*\\\\?'[^']{0,2048}'|[^<>\"'])*>\\s*)*)((?=[a-zA-Z0-9\\-_]*\\d)(?![A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\\.[A-Za-z]{2,}\\b)[a-zA-Z0-9\\-_]{5,})",
       "value_group": 3,
       "replacement_prefix": "SERIAL",
       "flags": ["IGNORECASE"],
-      "description": "Labeled serial numbers (mirrors SERIAL_LABEL_RE in sanitization/html.py): a serial label, its separator and tags, and a value carrying a digit"
+      "description": "Labeled serial numbers (mirrors SERIAL_LABEL_RE in sanitization/html.py): a serial label (text, or a data-i18n key on an empty label element), its separator and tags, and a value carrying a digit"
     },
     "wps_pin": {
       "regex": "(WPS[\\s_-]*PIN|PIN[\\s_-]*Code|Pairing[\\s_-]*PIN|Default[\\s_-]*PIN)\\b(\\s*[:\\s=]*(?:<(?:=\\s*\\\\?\"[^\"]{0,2048}\"|=\\s*\\\\?'[^']{0,2048}'|[^<>\"'])*>\\s*)*)(\\d{8})\\b",
@@ -47,6 +47,12 @@
       "regex": "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\\.[A-Za-z]{2,}\\b",
       "replacement_prefix": "EMAIL",
       "description": "Email addresses (RFC 5321 simplified)"
+    },
+    "tel_number": {
+      "regex": "(?<=(?<![\\w])tel:)\\+?[\\d().-]*\\d",
+      "replacement_prefix": "PHONE",
+      "flags": ["IGNORECASE"],
+      "description": "The phone number of a tel: URI (RFC 3966: digits and the visual separators - . ( )); the tel: scheme is kept"
     },
     "password_field": {
       "regex": "(password|passphrase|psk|wpa[0-9]*key|(?<=[A-Za-z0-9_])key)(\\s*[=:]\\s*(?:&(?:nbsp|ensp|emsp|thinsp|#160|#x[aA]0);\\s*)*(?:\\\\*[\\\"']|(?![!&]|[A-Za-z_$][\\w$]*(?:\\.[\\w$]+)*\\()))((?:[^\"'<>\\s\\\\]|\\\\+(?=[^\"'<>\\s\\\\]))+)",

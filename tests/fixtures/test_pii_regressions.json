@@ -97,7 +97,36 @@
       "expected_prefix": "SERIAL_",
       "id": "serial_td_whitespace_between_tags",
       "source": "Technicolor CGM4981COM — table-cell variant with newlines between tags, same tag-chain construct in the table pass"
+    },
+    {
+      "input_html": "<tbody><tr><th scope=\"row\" data-i18n=\"atg_hardware_version\"></th><td>1.01</td></tr><tr><th scope=\"row\" data-i18n=\"atg_serial_number\"></th><td class=\"col-xs-9\">123456789012345678</td></tr>",
+      "leaked_value": "123456789012345678",
+      "expected_prefix": "SERIAL_",
+      "id": "serial_labeled_by_i18n_key",
+      "source": "Technicolor CGA2121 st_gateway.html — the label cell is empty markup whose text a script fills from the language file; only its data-i18n key names the serial"
+    },
+    {
+      "input_html": "<p>DHCP range 10.1.2.3-10.1.2.254</p>",
+      "leaked_value": "10.1.2.254",
+      "expected_prefix": "10.255.",
+      "id": "address_range_second_address",
+      "source": "a dotted quad after a dash is an address when the token before the dash ends a dotted number (a range), unlike a version's tail"
+    },
+    {
+      "input_html": "<td>&lt;sip:+4915198765432@ims.example.net&gt;,&lt;tel:+4915198765432&gt;</td>",
+      "leaked_value": "4915198765432",
+      "expected_prefix": "tel:PHONE_",
+      "id": "tel_uri_phone_number",
+      "source": "Technicolor CGA6444VF (Vodafone) call_no — the sip user part is an email to the email pass; the tel: URI half kept the full number"
     }
+  ],
+  "host_table_name_cases": [
+    {"id": "hostname_flagged", "key": "hostname", "value": "Galaxy-S-A52", "flagged": true, "source": "Technicolor CGA6444VF hostTbl — a LAN client's name"},
+    {"id": "alias_flagged", "key": "alias", "value": "LIVINGR-TV4K21", "flagged": true, "source": "Technicolor CGA6444VF hostTbl — a client alias the owner set"},
+    {"id": "host_name_camel_flagged", "key": "HostName", "value": "desktop-kitch3", "flagged": true, "source": "host tables keyed HostName"},
+    {"id": "device_name_flagged", "key": "device_name", "value": "bedroom-printer", "flagged": true, "source": "client lists keyed device_name"},
+    {"id": "mac_shaped_alias_redacted_not_flagged", "key": "alias", "value": "3c:5a:b4:11:22:33", "flagged": false, "source": "an alias that is the client's MAC is redacted by the MAC pass; nothing is left to review"},
+    {"id": "hostname_suffix_not_flagged", "key": "hostname_mode", "value": "manual", "flagged": false, "source": "a key naming a setting about the hostname"}
   ],
   "oid_keyed_json_cases": [
     {

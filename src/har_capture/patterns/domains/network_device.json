@@ -10,6 +10,7 @@
     "public_ip",
     "ipv6",
     "email",
+    "tel_number",
     "password_field",
     "password_input",
     "session_token",
@@ -36,13 +37,18 @@
   },
 
   "fields": {
-    "_comment": "Field names that auto-redact their value. SNMP-over-JSON endpoints (ARRIS snmpGet/walk) key each value by a bare OID with no descriptive name: 1.3.6.1.4.1.4115.1.20.1.1.3.22.1.2.<index> is the Wi-Fi SSID column (index 10001 = 2.4 GHz, 10101 = 5 GHz); the same table's .26.1.2.<index> column is the Wi-Fi passphrase, and 1.3.6.1.4.1.4115.1.20.1.1.5.8.0 is the unit serial number. Two standard-MIB serial objects are keyed the same way: docsDevSerialNumber (1.3.6.1.2.1.69.1.1.4.0, DOCS-CABLE-DEVICE-MIB) and entPhysicalSerialNum (1.3.6.1.2.1.47.1.1.1.1.11.<index>, ENTITY-MIB).",
+    "_comment": "auto_redact_patterns: field names that auto-redact their value. SNMP-over-JSON endpoints (ARRIS snmpGet/walk) key each value by a bare OID with no descriptive name: 1.3.6.1.4.1.4115.1.20.1.1.3.22.1.2.<index> is the Wi-Fi SSID column (index 10001 = 2.4 GHz, 10101 = 5 GHz); the same table's .26.1.2.<index> column is the Wi-Fi passphrase, and 1.3.6.1.4.1.4115.1.20.1.1.5.8.0 is the unit serial number. Two standard-MIB serial objects are keyed the same way: docsDevSerialNumber (1.3.6.1.2.1.69.1.1.4.0, DOCS-CABLE-DEVICE-MIB) and entPhysicalSerialNum (1.3.6.1.2.1.47.1.1.1.1.11.<index>, ENTITY-MIB). flag_patterns: field names whose value is offered for review. A router's host table names each LAN client by hostname and alias (Technicolor hostTbl: hostname, alias; others HostName, host_name, device_name), a name its owner chose; the same keys can hold the router's own name, which the review keeps.",
     "auto_redact_patterns": [
       "^1\\.3\\.6\\.1\\.4\\.1\\.4115\\.1\\.20\\.1\\.1\\.3\\.22\\.1\\.2\\.\\d+$",
       "^1\\.3\\.6\\.1\\.4\\.1\\.4115\\.1\\.20\\.1\\.1\\.3\\.26\\.1\\.2\\.\\d+$",
       "^1\\.3\\.6\\.1\\.4\\.1\\.4115\\.1\\.20\\.1\\.1\\.5\\.8\\.0$",
       "^1\\.3\\.6\\.1\\.2\\.1\\.69\\.1\\.1\\.4\\.0$",
       "^1\\.3\\.6\\.1\\.2\\.1\\.47\\.1\\.1\\.1\\.1\\.11\\.\\d+$"
+    ],
+    "flag_patterns": [
+      "^host_?name$",
+      "^alias$",
+      "^device_?name$"
     ]
   },
 
@@ -158,6 +164,26 @@
         "_comment": "Numeric ranges: 1108 ~ 2987 (OFDM active subcarriers)"
       },
       {
+        "regex": "^\\d+ days?,\\s*\\d+ hours?,\\s*\\d+ minutes?$|^\\d+ seconds?$",
+        "flags": ["IGNORECASE"],
+        "_comment": "Lease durations: 0 days,1 Hours,0 minutes; 38400 Seconds"
+      },
+      {
+        "regex": "^\\d{1,2}:\\d{2}\\s*[ap]\\.?m\\.?$|^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\\.?\\s*)+$",
+        "flags": ["IGNORECASE"],
+        "_comment": "Schedule times and days: 01:00a.m., Sat. Sun."
+      },
+      {
+        "regex": "^Link (?:Up|Down)$|^\\d{2,5}M(?:FULL|HALF)?$",
+        "flags": ["IGNORECASE"],
+        "_comment": "Ethernet link states and rates: Link Down, 100MFULL, 145M"
+      },
+      {
+        "regex": "^-{3}(?:\\.-{3}){3}(?:,\\s*-{3}(?:\\.-{3}){3})*$|^\\d+(?:,\\s*\\d+)*(?:<br\\s*/?>)?[\\s,]*$",
+        "flags": ["IGNORECASE"],
+        "_comment": "Empty address dashes and counter lists: ---.---.---.---, 0, 0, 0<br>, ,"
+      },
+      {
         "regex": "^(?:United States|United Kingdom|New Zealand|South Korea|North Korea|South Africa|Hong Kong|Saudi Arabia|Costa Rica|Puerto Rico|Czech Republic|Dominican Republic|El Salvador|Sri Lanka|[A-Z][a-z]+)$",
         "_comment": "Country/region names (router region settings)"
       },
@@ -186,7 +212,7 @@
   },
 
   "tagValueList": {
-    "_comment": "Network-device-specific safe values in pipe-delimited data (case-insensitive exact match). readyshare: Netgear's factory USB share name. password: Netgear's factory admin password, which help pages (BackupSettings_h.htm) print.",
+    "_comment": "Network-device-specific safe values in pipe-delimited data (case-insensitive exact match). readyshare: Netgear's factory USB share name. password: Netgear's factory admin password, which help pages (BackupSettings_h.htm) print. The Netgear firmware text below is byte-identical on modems of different owners (PATTERN_SPEC: firmware text): admin/password (USBAdv_h.htm's factory login), the DOCSIS clock sample, status sentences, and the WirelessRadar sample lines' ike2.4GHz and Unknown-RSN(#8) AES-CCMP.",
     "safe_values": [
       "atdma",
       "tdma",
@@ -209,7 +235,15 @@
       "fixed ip",
       "backup primary",
       "readyshare",
-      "password"
+      "password",
+      "admin/password",
+      "user defined",
+      "north american",
+      "123 456 78 90:12:34 5678",
+      "cable modem is initializing.",
+      "<br>your setup looks fine. if you can",
+      "ike2.4ghz",
+      "unknown-rsn(#8)   aes-ccmp"
     ]
   }
 }

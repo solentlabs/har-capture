@@ -7,6 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-05
+
+### Fixed
+
+- **Fewer Netgear firmware values are offered for review.** With `--patterns network-device`, lease durations
+  (`0 days,1 Hours,0 minutes`, `38400 Seconds`), schedule times and days (`01:00a.m.`, `Sat. Sun.`), link states and
+  rates (`Link Down`, `100MFULL`), empty-address dashes (`---.---.---.---`) and Netgear firmware text found unchanged on
+  different owners' modems (`admin/password`, `USER DEFINED`, `North American`, the DOCSIS clock sample, status
+  sentences, Wi-Fi scan samples) are no longer flagged, and with `--heuristics redact` no longer replaced.
+- **Review items found only in commented-out script say so.** Most review items on a Netgear capture come from
+  commented-out firmware samples. When every copy of a flagged value in the capture sits in a comment, its reason now
+  ends with `(only in commented-out script)`, so these can be told apart at a glance. They are still offered.
+- **Phone numbers in `tel:` links are redacted.** The number after `tel:` (`<tel:+4915198765432>`, as Technicolor
+  CGA6444VF voice pages list it beside the SIP address) becomes `tel:PHONE_<hash>`; it was kept and not flagged.
+  `validate` now reports one left in place.
+- **Router host-table client names are offered for review.** With `--patterns network-device`, values under `hostname`,
+  `HostName`, `host_name`, `alias` and `device_name` (the names LAN devices go by, such as `Galaxy-S-A52`) are flagged
+  for review instead of passing through unseen.
+- **A serial labeled only by a `data-i18n` key is redacted.** A serial in a table row whose label cell is empty markup
+  filled from a language file (`<th data-i18n="atg_serial_number"></th><td>…</td>`, Technicolor CGA2121) is now
+  replaced, and `validate` reports one left in place.
+- **Version strings joined by a dash are no longer rewritten as addresses.** A version such as `S1TC-203.4.5.6`
+  (Technicolor CGA4236 bootloader) is kept as written instead of becoming `S1TC-192.0.2.x`, and `validate` no longer
+  reports it. The second address of a range (`10.1.2.3-10.1.2.254`) is still redacted.
+- **The unreviewed-values warning is the last line `sanitize` prints.** Without a terminal, the warning that flagged
+  values were not reviewed came before the coverage summary, so reading only the end of the output missed it.
+
 ## [0.19.2] - 2026-11-27
 
 ### Fixed
@@ -1714,6 +1741,7 @@ har-capture sanitize input.har --patterns custom-allowlist.json
 [0.19.0]: https://github.com/solentlabs/har-capture/compare/v0.18.0...v0.19.0
 [0.19.1]: https://github.com/solentlabs/har-capture/compare/v0.19.0...v0.19.1
 [0.19.2]: https://github.com/solentlabs/har-capture/compare/v0.19.1...v0.19.2
+[0.19.3]: https://github.com/solentlabs/har-capture/compare/v0.19.2...v0.19.3
 [0.2.0]: https://github.com/solentlabs/har-capture/compare/v0.1.2...v0.2.0
 [0.2.1]: https://github.com/solentlabs/har-capture/compare/v0.2.0...v0.2.1
 [0.2.2]: https://github.com/solentlabs/har-capture/compare/v0.2.1...v0.2.2
@@ -1741,4 +1769,4 @@ har-capture sanitize input.har --patterns custom-allowlist.json
 [0.8.2]: https://github.com/solentlabs/har-capture/compare/v0.8.1...v0.8.2
 [0.9.0]: https://github.com/solentlabs/har-capture/compare/v0.8.2...v0.9.0
 [0.9.1]: https://github.com/solentlabs/har-capture/compare/v0.9.0...v0.9.1
-[unreleased]: https://github.com/solentlabs/har-capture/compare/v0.19.2...HEAD
+[unreleased]: https://github.com/solentlabs/har-capture/compare/v0.19.3...HEAD

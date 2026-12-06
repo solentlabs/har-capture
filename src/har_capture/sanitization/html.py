@@ -48,6 +48,7 @@ from har_capture.patterns.redaction import (
     credential_value_action,
     ipv6_host_spans,
     is_constant_mac,
+    is_dash_glued_version,
     is_ipv6_host_address,
     is_redacted,
     is_stand_in,
@@ -259,12 +260,26 @@ SSID_OPTION_RE = re.compile(
 # next row's value. A bare `Serial` or `Serial ID` label counts only with a
 # separator after it (`Serial:`), so prose naming a serial port or number is
 # not a label.
+#
+# A label can also be an i18n key on an empty label element whose text the
+# page's script fills in from a language file (Technicolor CGA2121
+# `<th scope="row" data-i18n="atg_serial_number"></th><td>VALUE</td>`): a
+# `data-i18n` key ending in `serial` or `serial_number` (`serialnum`,
+# `serial-no`). That label runs through the label element's close and the
+# value element's opening tags and must be followed by the value itself, so
+# an empty value cell never lends the next row's.
 _SERIAL_LABELS = r"Serial\s*Number|SerialNum|Serial\s*No|Serial(?:\s*ID)?(?=\s*(?:</\w+>\s*)*[.:=])|SNo?|S/N"
+_SERIAL_I18N_LABEL = (
+    r"data-i18n=\\*[\"'][\w.-]*?serial(?:[_-]?(?:number|num|no))?\\*[\"'][^<>]*>"
+    r"\s*</\w+>\s*(?:<[A-Za-z][^<>]*>\s*)+(?=[a-zA-Z0-9\-_]*\d)"
+)
 _SERIAL_VALUE = r"(?=[a-zA-Z0-9\-_]*\d)(?!" + EMAIL_LOCAL_PART + "@" + EMAIL_DOMAIN + r")[a-zA-Z0-9\-_]{5,}"
 SERIAL_LABEL_RE = re.compile(
-    r"\b("
+    r"(\b(?:"
     + _SERIAL_LABELS
-    + r")\b(\s*(?:</\w+>\s*)*[.:\s=]*(?:<"
+    + r")\b|"
+    + _SERIAL_I18N_LABEL
+    + r")(\s*(?:</\w+>\s*)*[.:\s=]*(?:<"
     + _TAG_RUN
     + r">\s*)*)("
     + _SERIAL_VALUE
@@ -798,6 +813,7 @@ def _sanitize_pipe_value(
     values_context: list[str],
     value_index: int,
     all_values: list[str] | None = None,
+    commented: bool = False,
 ) -> str:
     """Process a single pipe-delimited value.
 
@@ -815,6 +831,7 @@ def _sanitize_pipe_value(
         values_context: Already-processed values (for adjacency detection)
         value_index: Position in the pipe-delimited string
         all_values: Full original value list (for FLAG mode context capture)
+        commented: The blob sits in commented-out script (marks the flag)
 
     Returns:
         Sanitized or preserved value string
@@ -867,13 +884,7 @@ def _sanitize_pipe_value(
                 return hasher.hash_sensitive_value(value, category)
             if heuristics == HeuristicMode.FLAG:
                 context = capture_pipe_context(all_values or [], value_index)
-                collector.flag_value(
-                    value,
-                    category,
-                    confidence,
-                    context,
-                    reason,
-                )
+                collector.flag_value(value, category, confidence, context, reason, commented=commented)
 
     # Preserve value (either not flagged, or flagged for review)
     return value
@@ -1312,7 +1323,11 @@ def _sanitize_html_impl(
 
     def replace_private_ip(match: re.Match[str]) -> str:
         ip = match.group(0)
-        if ip in preserved_ips or not is_private_ip_in_range(ip):
+        if (
+            ip in preserved_ips
+            or not is_private_ip_in_range(ip)
+            or is_dash_glued_version(match.string, match.start())
+        ):
             return ip
         collector.record_auto_redaction("private_ip")
         return hasher.hash_ip(ip, is_private=True)
@@ -1323,7 +1338,7 @@ def _sanitize_html_impl(
     def replace_public_ip(match: re.Match[str]) -> str:
         ip = match.group(0)
         # Validate it's actually an IP, not a version string
-        if not is_valid_ip_address(ip):
+        if not is_valid_ip_address(ip) or is_dash_glued_version(match.string, match.start()):
             return ip  # Preserve version strings
         collector.record_auto_redaction("public_ip")
         return hasher.hash_ip(ip, is_private=False)
@@ -1518,6 +1533,7 @@ def _sanitize_html_impl(
         """
         fields = read_pipe_blob(html, blob)
         values = [raw for raw, _ in fields]
+        commented = in_comment(html, blob.start(), script_code)
         sanitized_values: list[str] = []
         edits: list[tuple[int, int, str]] = []
         for raw, at in fields:
@@ -1536,6 +1552,7 @@ def _sanitize_html_impl(
                 values_context=sanitized_values,
                 value_index=len(sanitized_values),
                 all_values=values,
+                commented=commented,
             )
             sanitized_values.append(result)
             if result != stripped:
@@ -1543,6 +1560,7 @@ def _sanitize_html_impl(
         return edits
 
     for variable_re in compile_script_variables(sensitive, "pipe_delimited"):
+        script_code = ScriptCode(html)
         edits = [edit for blob in variable_re.finditer(html) for edit in sanitize_pipe_blob(blob)]
         html = _apply_edits(html, edits)
 
@@ -2201,6 +2219,25 @@ def read_pipe_blob(text: str, blob: re.Match[str]) -> list[tuple[str, int]]:
     return fields
 
 
+def in_comment(text: str, offset: int, code: ScriptCode) -> bool:
+    """Whether ``offset`` lies in a comment: a ``//`` line, an open ``/* … */`` or ``<!-- … -->``.
+
+    It must also lie outside script code, so a ``/*`` inside a string does
+    not make the code after it a comment.
+    """
+    if code.contains(offset):
+        return False
+    line_start = text.rfind("\n", 0, offset) + 1
+    if _LINE_COMMENT_START_RE.match(text, line_start, offset) is not None:
+        return True
+    return any(
+        text.rfind(opener, 0, offset) > text.rfind(closer, 0, offset) for opener, closer in _BLOCK_COMMENTS
+    )
+
+
+_BLOCK_COMMENTS = (("/*", "*/"), ("<!--", "-->"))
+
+
 def _apply_edits(text: str, edits: list[tuple[int, int, str]]) -> str:
     """Apply non-overlapping ``(offset, length, replacement)`` edits to ``text``."""
     pieces: list[str] = []
@@ -2459,11 +2496,13 @@ def _fixture_text_findings(
             # no remediation. A constant MAC (broadcast, zero), a preserved
             # gateway address, a version string in dotted-quad shape, and an
             # IPv6 candidate that is not a host address (a MAC, a clock time,
-            # `::`, `::1`, a block name such as `2000::`) all stay in sanitized output.
+            # `::`, `::1`, a block name such as `2000::`), and a dotted quad glued
+            # by a dash to a version token (`S1TC-203.4.5.6`) all stay in sanitized output.
             if not _sanitizer_rewrites(pattern_name, matched_text, preserved_ips):
                 continue
-            if pattern_name in ("private_ip", "public_ip") and any(
-                start <= match.start() < end for start, end in ipv6_spans
+            if pattern_name in ("private_ip", "public_ip") and (
+                any(start <= match.start() < end for start, end in ipv6_spans)
+                or is_dash_glued_version(text, match.start())
             ):
                 continue
             yield pattern_name, matched_text, match.start()

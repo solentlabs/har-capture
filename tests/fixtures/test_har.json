@@ -530,6 +530,19 @@
       "expected_values": {"vendorpw": "[REDACTED]", "twofactor": "[REDACTED]", "user": "admin"}
     }
   ],
+  "commented_only_label_cases": [
+    {"id": "line_comment_only", "labeled": true, "bodies": [{"mime": "text/html", "text": "<script>\n//  var tagValueList = '0|P@ssw0rd!123|1';\nvar x = 1;\n</script>"}], "value": "P@ssw0rd!123"},
+    {"id": "block_comment_only", "labeled": true, "bodies": [{"mime": "text/html", "text": "<script>/*\n    var tagValueList = \"0|P@ssw0rd!123\"\n                 + \"|1\";\n*/</script>"}], "value": "P@ssw0rd!123"},
+    {"id": "html_comment_only", "labeled": true, "bodies": [{"mime": "text/html", "text": "<!--\n<script>var tagValueList = '0|P@ssw0rd!123';</script>\n-->"}], "value": "P@ssw0rd!123"},
+    {"id": "comment_copies_on_two_pages", "labeled": true, "bodies": [{"mime": "text/html", "text": "<script>\n// var tagValueList = '0|P@ssw0rd!123';\n</script>"}, {"mime": "text/html", "text": "<script>/* var tagValueList = '1|P@ssw0rd!123'; */</script>"}], "value": "P@ssw0rd!123"},
+    {"id": "also_live_on_another_page", "labeled": false, "bodies": [{"mime": "text/html", "text": "<script>\n// var tagValueList = '0|P@ssw0rd!123';\n</script>"}, {"mime": "text/html", "text": "<script>var tagValueList = '1|P@ssw0rd!123';</script>"}], "value": "P@ssw0rd!123"},
+    {"id": "also_in_plain_page_text", "labeled": false, "bodies": [{"mime": "text/html", "text": "<script>\n// var tagValueList = '0|P@ssw0rd!123';\n</script>"}, {"mime": "text/plain", "text": "key P@ssw0rd!123"}], "value": "P@ssw0rd!123"},
+    {"id": "also_in_markup_on_the_same_page", "labeled": false, "bodies": [{"mime": "text/html", "text": "<script>\n// var tagValueList = '0|P@ssw0rd!123';\n</script><p>P@ssw0rd!123</p>"}], "value": "P@ssw0rd!123"},
+    {"id": "also_in_a_request_header", "labeled": false, "header": "P@ssw0rd!123", "bodies": [{"mime": "text/html", "text": "<script>\n// var tagValueList = '0|P@ssw0rd!123';\n</script>"}], "value": "P@ssw0rd!123"},
+    {"id": "comment_opener_inside_a_string_is_not_a_comment", "labeled": false, "bodies": [{"mime": "text/html", "text": "<script>var s = '/*'; var tagValueList = '0|P@ssw0rd!123';</script>"}], "value": "P@ssw0rd!123"},
+    {"id": "another_commented_value_on_another_page", "labeled": true, "bodies": [{"mime": "text/html", "text": "<script>\n// var tagValueList = '0|P@ssw0rd!123';\n</script>"}, {"mime": "text/html", "text": "<script>\n// var tagValueList = '0|Zx9!qWerTy77';\n</script>"}], "value": "P@ssw0rd!123"},
+    {"id": "live_only", "labeled": false, "bodies": [{"mime": "text/html", "text": "<script>var tagValueList = '0|P@ssw0rd!123';</script>"}], "value": "P@ssw0rd!123"}
+  ],
   "surviving_copy_cases": [
     {
       "id": "sink_named_ssid_repeated_in_an_unlabeled_blob",

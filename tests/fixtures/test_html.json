@@ -106,6 +106,9 @@
     {"input_html": "if (mac == 'ff:ff:ff:ff:ff:ff') return;", "preserved": "ff:ff:ff:ff:ff:ff", "id": "broadcast_mac_constant"},
     {"input_html": "<p><b>Serial Number</b>: Disabled</p>", "preserved": "Disabled", "id": "serial_label_status_word_kept"},
     {"input_html": "<td>SN</td><td>Enabled</td>", "preserved": "Enabled", "id": "serial_table_status_word_kept"},
+    {"input_html": "<p>Bootloader: S1TC-203.4.5.6 &amp; S1T2-203.4.5.6</p>", "preserved": "S1TC-203.4.5.6 &amp; S1T2-203.4.5.6", "id": "dash_glued_version_kept"},
+    {"input_html": "<tr><th data-i18n=\"atg_serial_number\"></th><td></td></tr><tr><th data-i18n=\"atg_firmware_version\"></th><td>CGA2121E-5_65_1</td></tr>", "preserved": "CGA2121E-5_65_1", "id": "i18n_serial_empty_cell_lends_nothing"},
+    {"input_html": "<tr><th data-i18n=\"atg_serial_port\"></th><td>COM12345</td></tr>", "preserved": "COM12345", "id": "i18n_key_not_ending_in_serial_kept"},
     {"input_html": "<td>Password:&nbsp;&nbsp;&nbsp;</td>", "preserved": "Password:&nbsp;&nbsp;&nbsp;</td>", "id": "password_label_then_spacing_entities_kept"},
     {"input_html": "c={password:!0,user:!1};", "preserved": "password:!0,", "id": "minified_boolean_after_password_kept"},
     {"input_html": "a.password=c.getPasswordField(b);", "preserved": "c.getPasswordField(b)", "id": "call_after_password_kept"},
@@ -198,6 +201,11 @@
       {"id": "json_colon_mac_key_once",  "content": "{\"mac\": \"3C:7A:8A:12:34:56\"}",                 "findings": [["mac_address", "3C:7A:8A:12:34:56"]]},
       {"id": "json_mac_placeholder",     "content": "{\"CmMacAddress\": \"02a1b2c3d4e5\"}",             "findings": []},
       {"id": "json_serial_placeholder",  "content": "{\"serialNumber\": \"SERIAL_2c9c9cf9\"}",          "findings": []},
+      {"id": "tel_uri_number",           "content": "&lt;tel:+4915198765432&gt;",                     "findings": [["tel_number", "+4915198765432"]]},
+      {"id": "tel_scheme_without_number","content": "a[href^=\"tel:\"] { color: red }",             "findings": []},
+      {"id": "dash_glued_version",       "content": "Bootloader S1TC-203.4.5.6",                     "findings": []},
+      {"id": "dhcp_range_second_address","content": "range 10.1.2.3-10.1.2.254",                     "findings": [["private_ip", "10.1.2.3"], ["private_ip", "10.1.2.254"]]},
+      {"id": "i18n_serial_label",        "content": "<th data-i18n=\"atg_serial_number\"></th><td class=\"col-xs-9\">123456789012345678</td>", "findings": [["serial_number", "data-i18n=\"atg_serial_number\"></th><td class=\"col-xs-9\">123456789012345678"]]},
       {"id": "json_serial_label_value",  "content": "{\"PAGE_SERIAL_NUMBER\": \"Seriennummer\"}",        "findings": []},
       {"id": "ipv6_leading_colons",      "content": "addr ::ffff:c000:280",                             "findings": [["ipv6", "::ffff:c000:280"]]},
       {"id": "ipv6_hashed_placeholder",  "content": "addr 2001:db8::ab12:cd34",                         "findings": []},
@@ -356,6 +364,11 @@
       {"id": "live_chain_after_a_commented_line_kept", "heuristics": "redact", "input_html": "var tagValueList = '0|'\n//  + 'P@ssw0rd!123|'\n    + 'P@ssw0rd!456';", "output": "var tagValueList = '0|'\n//  + 'P@ssw0rd!123|'\n    + 'P@ssw0rd!456';"},
       {"id": "flag_mode_leaves_every_literal", "heuristics": "flag", "input_html": "var tagValueList = '0|P@ssw0rd!123|'\n    + '1|P@ssw0rd!456';", "output": "var tagValueList = '0|P@ssw0rd!123|'\n    + '1|P@ssw0rd!456';"}
     ]
+  },
+
+  "firmware_text_cases": {
+    "_comment": "Netgear firmware text byte-identical on modems of different owners (tagValueList.safe_values): pass 14 neither flags nor replaces it in a blob. Each value is placed between two fields; patterns: network-device.",
+    "values": ["admin/password", "USER DEFINED", "North American", "123 456 78 90:12:34 5678", "Cable modem is initializing.", "<br>Your setup looks fine. If you can", "ike2.4GHz", "Unknown-RSN(#8)   AES-CCMP"]
   },
 
   "pipe_serial_cases": [

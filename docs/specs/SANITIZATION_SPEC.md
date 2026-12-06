@@ -72,6 +72,7 @@ The file is organized into 9 groups:
 1. **Pass 1b Propagation** — `_is_propagation_eligible()`, `_propagation_search_keys()`, `_propagate_redacted_values()`,
    `_propagate_whole_bodies()`, `_propagate_cookie_echoes()`, `find_collapsed_bodies()`
 1. **Pass 1d Surviving Copies** — `_flag_surviving_copies()`
+1. **Commented-Only Label** — `_label_commented_only()`, `in_comment()` ([section](#commented-only-label))
 1. **Main Entry Points** — `sanitize_entry()`, `sanitize_har()`, `sanitize_har_file()`
 1. **Pass 2** — `apply_user_redactions()`, `appears_sanitized()`
 
@@ -407,6 +408,13 @@ Traverses objects and arrays recursively. Every string leaf goes through the
    takes over a narrower flag on the same text (a username that is exactly a phone number is a `field` item). Served
    prose below is flagged the same way.
 
+   The `network-device` domain adds a router host table's client-name keys: `hostname`, `host_name`, `alias` and
+   `device_name`, in any case (`HostName`). Each names a LAN client by a name its owner chose (`Galaxy-S-A52`,
+   `LIVINGR-TV4K21`). The same key can hold the router's own name, which the review keeps. *ADR-12:* this widens
+   flagging only, so it costs no fidelity. Across the 199 cable_modem_monitor fleet HARs these keys hold 734 values
+   (`alias` 420, `hostname` 236, `HostName` 74, `device_name` 4). The 60 MAC-shaped aliases are replaced by the MAC pass
+   and are not offered. A bare `name` is not added: inside lists it also names channels, rules and services.
+
 1. **SSID key** (`is_ssid_key()`: one of the key's words is `ssid` — `ssid`, `ssid_24g`, `guestSSID`) holding a network
    name → **auto-redacted** to `WIFI_<hash>` (`***WIFI***` without a hasher), counted as `wifi_ssid`, and not offered
    for review. The name identifies a household and can be located from public Wi-Fi databases; no catalog consumer
@@ -630,14 +638,14 @@ an IPv4-mapped `::ffff:1.2.3.4` is hashed as one address — so whether a value 
 its body routes to. The preserved gateway addresses are `pii.json`'s plus any the call's `custom_patterns` add, on both
 routes (a per-call scope, like the field patterns'):
 
-| Pattern       | Detection                                                                             | Redaction                              |
-| ------------- | ------------------------------------------------------------------------------------- | -------------------------------------- |
-| MAC addresses | `MAC_RE` (see [MAC addresses](#mac-addresses)); constants kept                        | `hasher.hash_mac()`                    |
-| Private IPs   | `PRIVATE_IP_RE` with octets ≤ 255 (`is_private_ip_in_range`); preserved gateways kept | `hasher.hash_ip(ip, is_private=True)`  |
-| Public IPs    | `PUBLIC_IP_RE`, less version strings (`is_valid_ip_address()`)                        | `hasher.hash_ip(ip, is_private=False)` |
-| IPv6          | `IPV6_RE` candidates `is_ipv6_host_address()` accepts (constants kept)                | `hasher.hash_ipv6()`                   |
-| Emails        | `EMAIL_RE` (RFC 5321 simplified), scanned from each `@` (`sub_emails`)                | `hasher.hash_email()`                  |
-| Phone numbers | US/CA formats **with a separator, parens, or leading +**                              | Flagged, not auto-redacted             |
+| Pattern       | Detection                                                                                                            | Redaction                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| MAC addresses | `MAC_RE` (see [MAC addresses](#mac-addresses)); constants kept                                                       | `hasher.hash_mac()`                    |
+| Private IPs   | `PRIVATE_IP_RE` with octets ≤ 255 (`is_private_ip_in_range`), less dash-glued version tails; preserved gateways kept | `hasher.hash_ip(ip, is_private=True)`  |
+| Public IPs    | `PUBLIC_IP_RE`, less version strings (`is_valid_ip_address()`, `is_dash_glued_version()`)                            | `hasher.hash_ip(ip, is_private=False)` |
+| IPv6          | `IPV6_RE` candidates `is_ipv6_host_address()` accepts (constants kept)                                               | `hasher.hash_ipv6()`                   |
+| Emails        | `EMAIL_RE` (RFC 5321 simplified), scanned from each `@` (`sub_emails`)                                               | `hasher.hash_email()`                  |
+| Phone numbers | US/CA formats **with a separator, parens, or leading +**; a `tel:` URI's number is pass 0's                          | Flagged, not auto-redacted             |
 
 Card- and SSN-shaped numbers are the pattern file's (`credit_card_*`, `ssn`), handled by the pattern-file pass with the
 HTML engine's rules, so a domain that leaves them out of `include_patterns` leaves them out on every route. A
@@ -673,6 +681,22 @@ captures. Any other address before a prefix length, a household's delegated `260
 **Phone numbers require formatting**: a bare 10–11 digit run never matches — separator-free runs are constants,
 counters, or frequencies far more often than phone numbers (the CM2500 firmware's md5.js init constants, e.g.
 `1732584193` = 0x67452301, would otherwise be flagged 31× per review).
+
+**A `tel:` URI's number is replaced.** `pii.json`'s `tel_number` pattern (pass 0, so every route; listed in
+`network-device`'s `include_patterns`) matches the number after a `tel:` scheme: RFC 3966 digits and the visual
+separators `-`, `.`, `(` and `)`. It is replaced with `PHONE_<hash>` and the scheme is kept, so
+`&lt;tel:+4915198765432&gt;` becomes `&lt;tel:PHONE_<hash>&gt;`. `validate` reports a number left in place as a warning
+(`check_content`), and `check_for_pii` reports it as `tel_number`.
+
+**ADR-12 accounting** (`tel:` numbers):
+
+- *Leak closed:* a subscriber's full international number in a voice line's SIP URI list (Technicolor CGA6444VF
+  `call_no`, `callnumber1`: `<sip:+N@domain>,<tel:+N>`). The email pass already replaced the `sip:` half, and the `tel:`
+  half shipped without even a review flag. Across the 199 cable_modem_monitor fleet HARs there are 4 such values, all
+  `tel:+` and 13 digits.
+- *Fidelity cost:* the number only. The scheme and the URI list's shape survive, and the hash correlates the copies.
+- *Cannot-be-structure proof:* a `tel:` URI names a phone number by definition (RFC 3966). The fleet's 7 digit-free
+  `tel:` occurrences, a CSS selector and a script's link handler, do not match.
 
 ### Static Assets and Example Addresses
 
@@ -783,6 +807,16 @@ and is offered for review by the detectors, or redacted under an SSID key.
 - Repeated octets (8.8.8.8) → always IP
 - First octet ≥ 20 → always IP
 
+A dotted quad glued by a dash to an alphanumeric token is a version's tail, not an address, whatever its octets
+(`is_dash_glued_version()`, `patterns/redaction.py`): the CGA4236 bootloader version `S1TC-203.4.5.6` is kept, where it
+used to become `S1TC-192.0.2.x`. The token before the dash must not itself end a dotted number, so the second address of
+a range (`10.1.2.3-10.1.2.254`) is still an address. Both engines' IPv4 passes, `validate`'s IPv4 check and
+`check_for_pii` apply the same test.
+
+**ADR-12 accounting** (dash-glued quads): *redacts less.* Across the 199 cable_modem_monitor fleet HARs, 30 quads follow
+`<alphanumeric>-`: every one is a version string (prefix shapes `9999`, `A9AA`, `A9A9`, `999`, `AAAAAA`), and none is an
+address. *Fidelity:* those versions reach the capture as the device served them.
+
 **Credit card validation**: Luhn checksum verification before redacting — reduces false positives on random 16-digit
 numbers.
 
@@ -793,33 +827,33 @@ numbers.
 The engine runs sequential passes over HTML/JavaScript content (numbered 0–16 in the code, with sub-passes like 0b, 2c,
 7a/7b, 8b, 13b). Each pass uses regex substitution with callback functions that invoke the hasher.
 
-| Pass | Scanner                        | Pattern                                                  | Redaction                                        |
-| ---- | ------------------------------ | -------------------------------------------------------- | ------------------------------------------------ |
-| 0    | Custom patterns                | Domain-specific PII regex                                | Per-pattern prefix                               |
-| 0b   | Web storage                    | `localStorage.setItem('KEY', 'VALUE')`                   | Auto-redact if key is sensitive                  |
-| 1    | MAC addresses                  | `MAC_RE` (see [MAC addresses](#mac-addresses))           | `hasher.hash_mac()`                              |
-| 2    | Serial numbers (inline)        | `\bSN\b\|S/N\|Serial Number` + value with a digit        | `hasher.hash_value(val, "SERIAL")`               |
-| 2c   | JS serial variables            | Names with serial+Number/Num/No or ending in serial      | `hasher.hash_value(val, "SERIAL")`               |
-| 2d   | WPS / pairing / default PINs   | Known PIN label + 8-digit value                          | `hasher.hash_value(val, "PIN")`                  |
-| 2e   | Vendor-format serials          | High-confidence serial_number detectors, per token       | `hasher.hash_value(val, "SERIAL")`               |
-| 3    | Account/subscriber IDs         | `ACCOUNT_LABEL_RE`: label, separator, tags, value to tag | `hasher.hash_value(val, "ACCOUNT")`              |
-| 4    | Private IPs                    | `PRIVATE_IP_RE`, octets ≤ 255 (preserves gateway IPs)    | `hasher.hash_ip(ip, is_private=True)`            |
-| 5    | Public IPs                     | `PUBLIC_IP_RE`, less version strings                     | `hasher.hash_ip(ip, is_private=False)`           |
-| 6    | IPv6 addresses (runs before 4) | `IPV6_RE` + `is_ipv6_host_address()`; constants kept     | `hasher.hash_ipv6()`                             |
-| 7    | Passwords/passphrases          | `PASSWORD_FIELD_RE`, literals only; bare `key`: offered  | `hasher.hash_value(val, "PASS")`                 |
-| 7a   | SSID text labels               | SSID labels in HTML text nodes, literals only            | `hasher.hash_value(val, "WIFI")`                 |
-| 7b   | JS password objects            | JavaScript object password fields                        | `hasher.hash_value(val, "PASS")`                 |
-| 7c   | Structural label/value         | Value alone in its own element; SSID-named elements      | `hasher.hash_value(val, "PASS"/"WIFI")`          |
-| 8    | Password inputs                | `<input type="password" value="...">`                    | `hasher.hash_value(val, "PASS")`                 |
-| 8b   | SSID inputs                    | SSID-related input fields                                | `hasher.hash_value(val, "WIFI")`                 |
-| 9    | Session tokens                 | `SESSION_TOKEN_RE`: 20+ char literal after a label       | `hasher.hash_value(val, "TOKEN")`                |
-| 10   | CSRF tokens                    | CSRF tokens in meta tags                                 | `hasher.hash_value(val, "CSRF")`                 |
-| 11   | Email addresses                | `EMAIL_RE` from each `@`: `user+tag@sub.domain.co.uk`    | `hasher.hash_email()`                            |
-| 12   | Config paths                   | `.cfg` file references                                   | `hasher.hash_value(val, "CONFIG")`               |
-| 13   | Password script variables      | `script_variables.password` names (domain file)          | `hasher.hash_value(val, "PASS")`                 |
-| 13b  | Pipe-delimited sinks           | Blob position the page's script writes into a named sink | `hasher.hash_value(val, "PASS"/"WIFI"/"DEVICE")` |
-| 14   | Pipe-delimited variables       | `script_variables.pipe_delimited` names (domain file)    | Per-value heuristic analysis                     |
-| 15   | SSID fields in JS              | `ssid_24g: 'value'`, `guest_ssid: 'value'`               | `hasher.hash_value(val, "WIFI")`                 |
+| Pass | Scanner                        | Pattern                                                   | Redaction                                        |
+| ---- | ------------------------------ | --------------------------------------------------------- | ------------------------------------------------ |
+| 0    | Custom patterns                | Domain-specific PII regex                                 | Per-pattern prefix                               |
+| 0b   | Web storage                    | `localStorage.setItem('KEY', 'VALUE')`                    | Auto-redact if key is sensitive                  |
+| 1    | MAC addresses                  | `MAC_RE` (see [MAC addresses](#mac-addresses))            | `hasher.hash_mac()`                              |
+| 2    | Serial numbers (inline)        | `SERIAL_LABEL_RE`: text or `data-i18n` label, digit value | `hasher.hash_value(val, "SERIAL")`               |
+| 2c   | JS serial variables            | Names with serial+Number/Num/No or ending in serial       | `hasher.hash_value(val, "SERIAL")`               |
+| 2d   | WPS / pairing / default PINs   | Known PIN label + 8-digit value                           | `hasher.hash_value(val, "PIN")`                  |
+| 2e   | Vendor-format serials          | High-confidence serial_number detectors, per token        | `hasher.hash_value(val, "SERIAL")`               |
+| 3    | Account/subscriber IDs         | `ACCOUNT_LABEL_RE`: label, separator, tags, value to tag  | `hasher.hash_value(val, "ACCOUNT")`              |
+| 4    | Private IPs                    | `PRIVATE_IP_RE`, octets ≤ 255 (preserves gateway IPs)     | `hasher.hash_ip(ip, is_private=True)`            |
+| 5    | Public IPs                     | `PUBLIC_IP_RE`, less version strings                      | `hasher.hash_ip(ip, is_private=False)`           |
+| 6    | IPv6 addresses (runs before 4) | `IPV6_RE` + `is_ipv6_host_address()`; constants kept      | `hasher.hash_ipv6()`                             |
+| 7    | Passwords/passphrases          | `PASSWORD_FIELD_RE`, literals only; bare `key`: offered   | `hasher.hash_value(val, "PASS")`                 |
+| 7a   | SSID text labels               | SSID labels in HTML text nodes, literals only             | `hasher.hash_value(val, "WIFI")`                 |
+| 7b   | JS password objects            | JavaScript object password fields                         | `hasher.hash_value(val, "PASS")`                 |
+| 7c   | Structural label/value         | Value alone in its own element; SSID-named elements       | `hasher.hash_value(val, "PASS"/"WIFI")`          |
+| 8    | Password inputs                | `<input type="password" value="...">`                     | `hasher.hash_value(val, "PASS")`                 |
+| 8b   | SSID inputs                    | SSID-related input fields                                 | `hasher.hash_value(val, "WIFI")`                 |
+| 9    | Session tokens                 | `SESSION_TOKEN_RE`: 20+ char literal after a label        | `hasher.hash_value(val, "TOKEN")`                |
+| 10   | CSRF tokens                    | CSRF tokens in meta tags                                  | `hasher.hash_value(val, "CSRF")`                 |
+| 11   | Email addresses                | `EMAIL_RE` from each `@`: `user+tag@sub.domain.co.uk`     | `hasher.hash_email()`                            |
+| 12   | Config paths                   | `.cfg` file references                                    | `hasher.hash_value(val, "CONFIG")`               |
+| 13   | Password script variables      | `script_variables.password` names (domain file)           | `hasher.hash_value(val, "PASS")`                 |
+| 13b  | Pipe-delimited sinks           | Blob position the page's script writes into a named sink  | `hasher.hash_value(val, "PASS"/"WIFI"/"DEVICE")` |
+| 14   | Pipe-delimited variables       | `script_variables.pipe_delimited` names (domain file)     | Per-value heuristic analysis                     |
+| 15   | SSID fields in JS              | `ssid_24g: 'value'`, `guest_ssid: 'value'`                | `hasher.hash_value(val, "WIFI")`                 |
 
 **Pass 0 — pattern-file regexes** (`redact_pattern_file_matches()`: every `pii.json` pattern without a dedicated pass,
 and custom ones): each match is hashed with the pattern's prefix, except the built-in number patterns, which keep one
@@ -869,6 +903,14 @@ whole email after the label (`Serial Number: admin123@example.com` is an email, 
 followed by `@host` (`4131N12345678@cm1`) is still a serial. A table's label cell and value cell are one more sibling
 pair (`</td><td>` is a hop of the tag chain), and the chain hops only tags, so a following row's label text stops it.
 
+A label can also be an **i18n key**: an empty label element whose text the page's script fills in from a language file,
+named only by its `data-i18n` attribute (Technicolor CGA2121
+`<th scope="row" data-i18n="atg_serial_number"></th><td class="col-xs-9">VALUE</td>`). The key must end in `serial` or
+`serial` followed by `number`, `num` or `no` (`atg_serial_number`, `serial-no`; `atg_serial_port` is not one), and the
+label runs through the label element's close and the value element's opening tags. The value must follow those tags
+directly, so an empty value cell never lends the next row's value: that row's label carries no text to stop the chain. A
+JSON-escaped quote (`data-i18n=\"…\"`) counts as a quote.
+
 **ADR-12 accounting** (the shared serial label):
 
 - *Leak closed:* a serial whose label element closes before the colon (`<b>Serial Number</b>: X`), or labeled
@@ -879,6 +921,9 @@ pair (`</td><td>` is a hop of the tag chain), and the chain hops only tags, so a
   serials carries a digit.
 - *Cannot-be-structure proof:* the label declares the value a serial; the digit rule is what separates a serial from a
   word in the same position. The closing-tag allowance adds no pass 2 match across the fleet.
+- *i18n-key labels:* the leak closed is the CGA2121 unit's 18-digit serial on `st_gateway.html`, which shipped unflagged
+  because the page carries no label text. The fidelity cost is that value only. The key names the row a serial exactly
+  as a text label does, and the page has no other 13–20 digit run.
 
 **Structural label/value rule (pass 7c).** A bare tag chain is too loose for credential labels: its `\s*` also runs
 through ordinary prose, so gateway help text like
@@ -1730,6 +1775,24 @@ A confirmed item takes the placeholder the value already has, because its catego
 ([Category-to-Prefix Mapping](#category-to-prefix-mapping)). A run nobody reviewed records the undecided item, and
 `validate` fails that file ([VALIDATION_SPEC](VALIDATION_SPEC.md)); the sanitized file holds only placeholders, so
 `validate` has no way to find the copy by itself.
+
+### Commented-Only Label
+
+Netgear pages carry commented-out firmware samples of their blobs (`// var tagValueList = "4|0|NETGEAR |abcdefg|…"`),
+and pass 14 judges them like live blobs, so most of a Netgear capture's review items come from them: counted page by
+page across the CMM fleet, 3,544 of about 5,100 flagged values appear only in comments. On the 1,108 pages that hold
+both live and commented-out blobs, no unit-specific value appears in both: what the two share is firmware vocabulary,
+factory defaults, default LAN addresses and placeholders. A value in a comment is still offered, since that evidence
+comes mostly from captures sanitized before it was gathered, but its reason says where it sits
+(`_label_commented_only`).
+
+A value pass 14 flagged in a commented-out blob (`in_comment`: outside script code, and on a `//` line or inside an open
+`/* … */` or `<!-- … -->`) is a candidate. After the Pass 1d sweep, a candidate whose every copy in the capture's text
+(`_readable_text`: every string, and each JSON body's decoded strings) lies in a comment of the string that holds it has
+`(only in commented-out script)`, after a space, appended to its reason (`COMMENTED_ONLY_REASON`). A copy anywhere else
+(another page's live blob, page text, a header, a URL), or one only a decoded JSON body holds, keeps the label off. The
+label is a fact about where the copies are, not a judgment that the value is safe; the item is offered as before.
+`sanitize_html` run alone writes no label, since it sees one body.
 
 ### URL Credential Location Annotation
 

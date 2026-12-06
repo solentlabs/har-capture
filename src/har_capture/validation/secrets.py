@@ -48,6 +48,7 @@ from har_capture.patterns.redaction import (
     is_base64_decodable_text,
     is_blank_query_value,
     is_constant_mac,
+    is_dash_glued_version,
     is_fully_redacted,
     is_mac_placeholder,
     is_protocol_keyword,
@@ -186,6 +187,23 @@ def _compile_mac_group_patterns(custom_patterns: str | dict[str, Any] | None = N
         The compiled regexes (empty without domain patterns)
     """
     return [regex for _, regex, _ in pattern_file_patterns(custom_patterns) if MAC_GROUP in regex.groupindex]
+
+
+def _compile_tel_patterns(custom_patterns: str | dict[str, Any] | None = None) -> list[re.Pattern[str]]:
+    """The pattern file's ``tel_number`` pattern: the number of a ``tel:`` URI.
+
+    The sanitizer's pass 0 replaces it; validate reports one left in place. A
+    domain that leaves ``tel_number`` out of ``include_patterns`` leaves it
+    out here too. Pattern files are cached by the loader, so this is cheap
+    per body.
+
+    Args:
+        custom_patterns: Optional path to custom patterns file
+
+    Returns:
+        The compiled regex, or none when the active patterns leave it out
+    """
+    return [regex for name, regex, _ in pattern_file_patterns(custom_patterns) if name == "tel_number"]
 
 
 def _compile_sensitive_fields(custom_patterns: str | dict[str, Any] | None = None) -> list[re.Pattern[str]]:
@@ -1068,6 +1086,7 @@ def check_content(
     seen_serials: set[str] = set()
     if mac_group_patterns is None:
         mac_group_patterns = _compile_mac_group_patterns(custom_patterns)
+    tel_patterns = _compile_tel_patterns(custom_patterns)
     skip_addresses = keep_static_addresses and keeps_static_addresses(
         mime_type, route_body(mime_type, content)[0]
     )
@@ -1082,6 +1101,7 @@ def check_content(
             seen_serials,
             skip_addresses=skip_addresses,
             mac_group_patterns=mac_group_patterns,
+            tel_patterns=tel_patterns,
         )
 
 
@@ -1096,6 +1116,7 @@ def _scan_text(
     *,
     skip_addresses: bool = False,
     mac_group_patterns: Sequence[re.Pattern[str]] = (),
+    tel_patterns: Sequence[re.Pattern[str]] = (),
 ) -> None:
     """Run the content text checks on one text: a whole body, or one decoded JSON string.
 
@@ -1110,6 +1131,7 @@ def _scan_text(
         skip_addresses: Skip the MAC, IPv4 and IPv6 checks (a static asset
             under ``keep_static_addresses``)
         mac_group_patterns: The pattern file's MAC-in-its-own-layout patterns
+        tel_patterns: ``_compile_tel_patterns``: the pattern file's ``tel_number``
     """
     # Each check first tests a character or word its pattern cannot match
     # without — most decoded JSON strings need none of the regexes.
@@ -1151,6 +1173,19 @@ def _scan_text(
                     field="content",
                     value=match.group(0),
                     reason="Potential real MAC address",
+                )
+            )
+
+    # The phone number of a `tel:` URI, which the sanitizer's pass 0 replaces.
+    for tel_regex in tel_patterns if "tel:" in text.lower() else ():
+        for match in tel_regex.finditer(text):
+            findings.append(
+                Finding(
+                    severity="warning",
+                    location=location,
+                    field="content",
+                    value=match.group(0),
+                    reason="Phone number in a tel: URI",
                 )
             )
 
@@ -1270,6 +1305,8 @@ def _scan_text(
         ip = match.group(1)
         if any(start <= match.start() < end for start, end in ipv6_spans):
             continue  # the IPv4 tail of an IPv4-mapped IPv6 address, reported as IPv6
+        if is_dash_glued_version(text, match.start(1)):
+            continue  # a version string's tail (S1TC-203.4.5.6), which the sanitizer keeps
         if (
             not is_private_ip(ip)
             and not ip.startswith(("255.", "0."))

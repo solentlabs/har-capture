@@ -30,6 +30,12 @@ _MIN_OFFERED_LENGTH = 3
 
 _CONFIDENCE_RANK = {ConfidenceLevel.LOW: 0, ConfidenceLevel.MEDIUM: 1, ConfidenceLevel.HIGH: 2}
 
+# Ends the reason of an item every copy of which, anywhere in the capture,
+# sits in a comment: a firmware sample, as far as the fleet shows, so the
+# reviewer can set it aside at a glance. It is still offered (ADR-12: an
+# uncertain value is the user's call).
+COMMENTED_ONLY_REASON = " (only in commented-out script)"
+
 
 @dataclass
 class RedactionCollector:
@@ -55,6 +61,8 @@ class RedactionCollector:
         _flag_index: Flagged value -> its entry (for deduplication)
         _flag_created, _flag_touched: Flagged value -> the flag call that
             created it, and the latest that counted it (see ``flag_mark``)
+        commented_flags: Values flagged at least once in a comment, which the
+            whole-capture check (``label_commented_only``) considers
     """
 
     hasher: Hasher
@@ -67,6 +75,7 @@ class RedactionCollector:
     _flag_index: dict[str, FlaggedValue] = field(default_factory=dict, repr=False)
     _flag_created: dict[str, int] = field(default_factory=dict, repr=False)
     _flag_touched: dict[str, int] = field(default_factory=dict, repr=False)
+    commented_flags: set[str] = field(default_factory=set, repr=False)
     _flag_calls: int = field(default=0, repr=False)
     _flags_muted: bool = field(default=False, repr=False)
 
@@ -135,6 +144,7 @@ class RedactionCollector:
         reason: str,
         *,
         supersede_since: int | None = None,
+        commented: bool = False,
     ) -> None:
         """Flag a suspicious value for user review.
 
@@ -155,6 +165,8 @@ class RedactionCollector:
                 takes this category, context and reason, its confidence never
                 lowered. Another occurrence counts once more, and relabels the
                 item only when it is more confident.
+            commented: This occurrence sits in a comment, which makes the
+                value a candidate for ``label_commented_only``.
         """
         if self._flags_muted or len(value.strip()) < _MIN_OFFERED_LENGTH:
             return
@@ -186,6 +198,19 @@ class RedactionCollector:
                 existing.category, existing.confidence = category, confidence
                 existing.context, existing.reason = context, reason
         self._flag_touched[value] = call
+        if commented:
+            self.commented_flags.add(value)
+
+    def label_commented_only(self, values: set[str]) -> None:
+        """End each flagged item's reason with ``COMMENTED_ONLY_REASON`` for ``values``.
+
+        Args:
+            values: Flagged values every copy of which sits in a comment
+        """
+        for value in values:
+            entry = self._flag_index.get(value)
+            if entry is not None and not entry.reason.endswith(COMMENTED_ONLY_REASON):
+                entry.reason += COMMENTED_ONLY_REASON
 
     def flag_surviving_copy(self, value: str, context: str, reason: str, occurrences: int) -> None:
         """Offer for review a value redacted elsewhere whose remaining copies no rule matched.

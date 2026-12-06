@@ -40,6 +40,8 @@ REGEX_LAYER_REGRESSION_CASES = [
     for c in _FIXTURES["regex_layer_regression_cases"]
 ]
 
+HOST_TABLE_NAME_CASES = _FIXTURES["host_table_name_cases"]
+
 OID_KEYED_JSON_CASES = [
     (c["endpoint"], c["oid"], c["value"], c["redacted"], c["id"]) for c in _FIXTURES["oid_keyed_json_cases"]
 ]
@@ -172,3 +174,16 @@ def test_oid_keyed_json_values(
     raw_path.write_text(json.dumps(har))
     flagged = [f for f in validate_har(raw_path, custom_patterns=patterns) if f.field == oid]
     assert bool(flagged) is redacted
+
+
+@pytest.mark.parametrize("case", HOST_TABLE_NAME_CASES, ids=[c["id"] for c in HOST_TABLE_NAME_CASES])
+def test_host_table_names_are_offered_for_review(case: dict[str, Any]) -> None:
+    """A LAN client's name in a host table is flagged under network-device, never redacted."""
+    har = _snmp_har("api/v1/host/hostTbl", "unused", "unused")
+    body = json.dumps({"hostTbl": [{case["key"]: case["value"]}]})
+    har["log"]["entries"][0]["response"]["content"]["text"] = body
+
+    _sanitized, report = sanitize_har(har, custom_patterns=str(resolve_patterns_arg("network-device")))
+
+    flagged = [f for f in report.flagged if f.original_value == case["value"] and f.category == "field"]
+    assert bool(flagged) is case["flagged"]

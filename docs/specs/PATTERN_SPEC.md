@@ -68,13 +68,14 @@ Underscore-prefixed keys are skipped during the merge process.
 | Name            | Prefix              | What It Matches                                                                  |
 | --------------- | ------------------- | -------------------------------------------------------------------------------- |
 | mac_address     | MAC                 | `AA:BB:CC:DD:EE:FF`, `AA-BB-CC-DD-EE-FF` (`MAC_RE`)                              |
-| serial_number   | SERIAL              | A serial label and its value (`SERIAL_LABEL_RE`)                                 |
+| serial_number   | SERIAL              | A serial label (text or a `data-i18n` key) and its value (`SERIAL_LABEL_RE`)     |
 | wps_pin         | PIN                 | A WPS/pairing/default PIN label and 8 digits (`WPS_PIN_LABEL_RE`)                |
 | account_id      | ACCOUNT             | An Account/Subscriber/Customer/Device ID label and value (`ACCOUNT_LABEL_RE`)    |
 | private_ip      | (format-preserving) | 10.x, 172.16-31.x, 192.168.x (`PRIVATE_IP_RE`)                                   |
 | public_ip       | (format-preserving) | Non-private, non-reserved IPv4 (`PUBLIC_IP_RE`)                                  |
 | ipv6            | (format-preserving) | IPv6 full and compressed forms (`IPV6_RE`)                                       |
 | email           | (format-preserving) | RFC 5321 simplified (`EMAIL_RE`)                                                 |
+| tel_number      | PHONE               | The number of a `tel:` URI; the scheme is kept                                   |
 | password_field  | PASS                | A password/passphrase/psk/glued-`key` label and its value (`PASSWORD_FIELD_RE`)  |
 | password_input  | PASS                | An `<input type=password>` value (`PASSWORD_INPUT_RE`)                           |
 | session_token   | TOKEN               | A session/token/auth/cookie label and a 20+ character value (`SESSION_TOKEN_RE`) |
@@ -304,6 +305,9 @@ Examples of domain-specific safe values:
 - WiFi standards: `802.11ac`, `802.11n/ac`
 - Speed descriptions: `Up to 300 Mbps`, `1000 Mbps`
 - DOCSIS measurements: `30.8 dBmV`, `38.9 dB`, `5120 Ksym/sec`, `1108 ~ 2987`
+- Lease durations and schedules: `0 days,1 Hours,0 minutes`, `38400 Seconds`, `01:00a.m.`, `Sat. Sun.`
+- Link states and rates: `Link Down`, `100MFULL`, `145M`; empty addresses and counters: `---.---.---.---`,
+  `0, 0, 0<br>, ,`
 - Config filenames: `GatewaySettings1.bin`, `settings.cfg`
 - Hardware models: `C279T00-01`, `C3700-100NAS`
 - Netgear log events: `[admin login failure] from source 192.168.0.2`, `[DHCP IP: 192.168.0.9] to MAC address …` (the
@@ -354,6 +358,12 @@ Case-insensitive exact-match strings safe in pipe-delimited data. Domain-specifi
 Examples for `network-device`: `qam256`, `atdma`, `bpi+`, `honor mdd`, `dhcpclient`; and Netgear's factory words
 `readyshare` (the default USB share name) and `password` (the default admin password its help pages print), which would
 otherwise be offered for review as a network name or redacted as a password and then flagged wherever the word appears.
+
+A value enters this list as firmware text only when it is byte-identical on modems of different owners: Netgear's
+`admin/password` (the factory login `USBAdv_h.htm` prints), `USER DEFINED`, `North American`, the DOCSIS clock sample
+`123 456 78 90:12:34 5678`, the status sentences `Cable modem is initializing.` and
+`<br>Your setup looks fine. If you can`, and the WirelessRadar sample lines' `ike2.4GHz` and
+`Unknown-RSN(#8)   AES-CCMP`.
 
 ### Section: `script_variables`
 
@@ -459,6 +469,10 @@ The built-in network device domain provides:
   (`1.3.6.1.4.1.4115.1.20.1.1.3.22.1.2.<index>`), the Wi-Fi passphrase column (`…3.26.1.2.<index>`) and the unit serial
   number (`1.3.6.1.4.1.4115.1.20.1.1.5.8.0`). SNMP-over-JSON endpoints (`snmpGet`, `walk`) key each value by a bare OID
   with no descriptive name, so only a key regex can see them; the sanitizer redacts the value and `validate` reports it
+- `fields.flag_patterns` for a router host table's client names (`hostname`, `host_name`, `alias`, `device_name`, any
+  case): their values are offered for review (see
+  [Sanitization Spec — JSON Body Traversal](SANITIZATION_SPEC.md#json-body-traversal))
+- `tel_number` named in `include_patterns`, so a `tel:` URI's number is replaced under this domain too
 
 ## Merge Order
 
@@ -710,14 +724,15 @@ it; a value a client submits is always redacted. `is_ssid_key(key)` is true when
 The address regexes both sanitizer engines use — the HTML engine's passes 4–6 and 11 and the string patterns that JSON
 values, JSON keys and text bodies take — so whether a value is redacted never depends on its body's route. `pii.json`'s
 `private_ip`, `public_ip`, `ipv6` and `email` regexes must equal their `.pattern` (a test pins them), and
-`check_for_pii` skips what the engines keep: `preserved_gateway_ips`, version strings, and IPv6 candidates that are not
-host addresses. An `IPV6_RE` candidate (colon-terminated hex groups ending in a hex group or, for an IPv4-mapped
-address, a dotted quad; not glued to a word or colon on either side) is an address only when `is_ipv6_host_address()`
-accepts it: `ipaddress` parses it — after unpadding a dotted-quad tail's zero-padded octets (`::ffff:192.168.001.100`),
-as the IPv4 passes read a padded quad — and it is not the unspecified `::`, the loopback `::1` or the first address of
-an address block (`2000::`, `fe80::`, `fc00::`, `fd00::`, `ff00::`) — protocol constants like IPv4's `0.x` and `127.x`.
-`validate`'s IPv6 scan and `check_for_pii` apply the same test. Both engines run IPv6 ahead of the IPv4 passes, so an
-IPv4-mapped address is hashed as one.
+`check_for_pii` skips what the engines keep: `preserved_gateway_ips`, version strings (a dash-glued version tail such as
+`S1TC-203.4.5.6` among them, `is_dash_glued_version()`), and IPv6 candidates that are not host addresses. An `IPV6_RE`
+candidate (colon-terminated hex groups ending in a hex group or, for an IPv4-mapped address, a dotted quad; not glued to
+a word or colon on either side) is an address only when `is_ipv6_host_address()` accepts it: `ipaddress` parses it —
+after unpadding a dotted-quad tail's zero-padded octets (`::ffff:192.168.001.100`), as the IPv4 passes read a padded
+quad — and it is not the unspecified `::`, the loopback `::1` or the first address of an address block (`2000::`,
+`fe80::`, `fc00::`, `fd00::`, `ff00::`) — protocol constants like IPv4's `0.x` and `127.x`. `validate`'s IPv6 scan and
+`check_for_pii` apply the same test. Both engines run IPv6 ahead of the IPv4 passes, so an IPv4-mapped address is hashed
+as one.
 
 ### `route_body(mime_type, text)`
 

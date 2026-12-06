@@ -4682,6 +4682,20 @@ def _sanitize_surviving_copy(case: dict, heuristics: HeuristicMode) -> tuple[dic
 _SURVIVING_COPY = _HAR_FIXTURE["surviving_copy_cases"]
 
 
+_COMMENTED_ONLY = _HAR_FIXTURE["commented_only_label_cases"]
+
+
+@pytest.mark.parametrize("case", _COMMENTED_ONLY, ids=[c["id"] for c in _COMMENTED_ONLY])
+def test_commented_only_label(case: dict) -> None:
+    """A flagged value is labeled only when every copy anywhere in the capture sits in a comment."""
+    from har_capture.sanitization.collector import COMMENTED_ONLY_REASON
+
+    _, report = _sanitize_surviving_copy(case, HeuristicMode.FLAG)
+
+    (item,) = [f for f in report.flagged if f.original_value == case["value"]]
+    assert item.reason.endswith(COMMENTED_ONLY_REASON) is case["labeled"]
+
+
 class TestSurvivingCopiesAreFlagged:
     """A redacted network name or passphrase still readable elsewhere is offered for review (Pass 1d)."""
 

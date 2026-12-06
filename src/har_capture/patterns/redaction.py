@@ -648,6 +648,33 @@ PUBLIC_IP_RE = re.compile(
     r"(?:[0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\."
     r"(?:[0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\b(?!\.\d)"
 )
+
+
+def is_dash_glued_version(text: str, start: int) -> bool:
+    """Check whether the dotted quad starting at ``start`` is the tail of a version string.
+
+    A quad glued by a dash to an alphanumeric token is a version, not an
+    address: a bootloader version such as ``S1TC-203.4.5.6`` or ``2024-1.2.3.4``.
+    The token before the dash must not itself end a dotted number, so the
+    second address of a range (``192.168.0.2-192.168.0.254``) is still an
+    address. Both sanitizer engines, ``validate`` and ``check_for_pii`` keep
+    such a quad.
+
+    Args:
+        text: The text the quad was found in
+        start: Index of the quad's first character
+
+    Returns:
+        True if the quad follows ``<alphanumeric>-`` with no dot before the token
+    """
+    if start < 2 or text[start - 1] != "-" or not text[start - 2].isalnum():
+        return False
+    index = start - 2
+    while index >= 0 and text[index].isalnum():
+        index -= 1
+    return index < 0 or text[index] != "."
+
+
 # An IPv6 candidate: two to seven colon-terminated hex groups and a last
 # group — hex, or the dotted quad of an IPv4-mapped address (`::ffff:1.2.3.4`)
 # — not glued to a word or another colon on either side (`(?<![:\w])` rather

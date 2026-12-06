@@ -408,6 +408,8 @@ class TestSanitizeInteractiveReview:
         assert not list(har_with_flagged_fields.parent.glob("*.review.json"))
         assert "NOT reviewed" in result.output
         assert "--report -" in result.output
+        # The warning is the last line, after the coverage block, so a tail of the output keeps it.
+        assert "NOT reviewed" in result.output.rstrip().splitlines()[-1]
 
 
 class TestSanitizeApplyReview:
@@ -537,7 +539,7 @@ class TestSanitizeReviewStreams:
 
         report = json.loads(result.stdout)  # nothing but the report on standard output
         assert report["flagged"]
-        assert "NOT reviewed" in result.stderr
+        assert "NOT reviewed" in result.stderr.rstrip().splitlines()[-1]
         assert "standard output" in result.stderr
         assert not list(har_with_flagged_fields.parent.glob("*.review.json"))
 

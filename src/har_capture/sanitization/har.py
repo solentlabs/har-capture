@@ -52,6 +52,7 @@ from har_capture.patterns import (
     is_base64_decodable_text,
     is_blank_query_value,
     is_constant_mac,
+    is_dash_glued_version,
     is_fully_redacted,
     is_ipv6_host_address,
     is_mac_placeholder,
@@ -81,7 +82,9 @@ from har_capture.patterns.loader import compile_safe_value_patterns
 from har_capture.sanitization.collector import RedactionCollector
 from har_capture.sanitization.html import (
     SERIAL_LABEL_HINT_RE,
+    ScriptCode,
     hex_placeholder,
+    in_comment,
     is_private_ip_in_range,
     is_valid_ip_address,
     pattern_file_patterns,
@@ -1589,7 +1592,11 @@ def _redact_ip_addresses(value: str, hasher: Hasher | None, collector: Redaction
 
     def replace_private_ip(match: re.Match[str]) -> str:
         ip = match.group(0)
-        if ip in preserved_ips or not is_private_ip_in_range(ip):
+        if (
+            ip in preserved_ips
+            or not is_private_ip_in_range(ip)
+            or is_dash_glued_version(match.string, match.start())
+        ):
             return ip
         if collector:
             collector.record_auto_redaction("private_ip")
@@ -1601,7 +1608,7 @@ def _redact_ip_addresses(value: str, hasher: Hasher | None, collector: Redaction
     # Public IPs (non-private, non-localhost, non-reserved)
     def replace_public_ip(match: re.Match[str]) -> str:
         ip = match.group(0)
-        if not is_valid_ip_address(ip):
+        if not is_valid_ip_address(ip) or is_dash_glued_version(match.string, match.start()):
             return ip
         if collector:
             collector.record_auto_redaction("public_ip")
@@ -2514,18 +2521,11 @@ def _json_members_to_depth(data: Any) -> list[tuple[str, Any]]:
 def _readable_text(har_data: dict[str, Any]) -> str:
     """Every string in a HAR, with each JSON body's decoded strings: what the review's find-and-replace can reach."""
     parts: list[str] = []
-    stack: list[Any] = [har_data]
-    while stack:
-        node = stack.pop()
-        if isinstance(node, dict):
-            stack.extend(node.values())
-        elif isinstance(node, list):
-            stack.extend(node)
-        elif isinstance(node, str):
-            parts.append(node)
-            parsed = parse_json_container(node)
-            if parsed is not None:
-                parts.extend(iter_json_strings(parsed))
+    for text in _iter_strings(har_data):
+        parts.append(text)
+        parsed = parse_json_container(text)
+        if parsed is not None:
+            parts.extend(iter_json_strings(parsed))
     return "\n".join(parts)
 
 
@@ -2813,6 +2813,63 @@ def _flag_surviving_copies(har_data: dict[str, Any], collector: RedactionCollect
         )
         flagged += 1
     return flagged
+
+
+def _label_commented_only(har_data: dict[str, Any], collector: RedactionCollector) -> int:
+    """Label each flagged value every copy of which, anywhere in the HAR, sits in a comment.
+
+    A value pass 14 flagged in a commented-out blob is a candidate. It is
+    labeled when its copies in the capture's text (``_readable_text``: every
+    string, and each JSON body's decoded strings) all lie in a comment
+    (``in_comment``) of the string that holds them. A copy anywhere else, or one
+    only the decoded JSON holds, keeps the label off.
+
+    Args:
+        har_data: The sanitized HAR data, after every sweep
+        collector: The run's collector
+
+    Returns:
+        Number of values labeled
+    """
+    flagged = {item.original_value for item in collector.flagged}
+    candidates = collector.commented_flags & flagged
+    if not candidates:
+        return 0
+    readable = _readable_text(har_data)
+    strings = [text for text in _iter_strings(har_data) if any(value in text for value in candidates)]
+    labeled: set[str] = set()
+    for value in candidates:
+        commented = 0
+        for text in strings:
+            if value not in text:
+                continue
+            code = ScriptCode(text)
+            commented += sum(1 for at in _find_all(text, value) if in_comment(text, at, code))
+        if commented and commented == readable.count(value):
+            labeled.add(value)
+    collector.label_commented_only(labeled)
+    return len(labeled)
+
+
+def _iter_strings(node: Any) -> Iterator[str]:
+    """Every string in a HAR node, depth first."""
+    stack: list[Any] = [node]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, str):
+            yield item
+
+
+def _find_all(text: str, value: str) -> Iterator[int]:
+    """The start of each non-overlapping copy of ``value`` in ``text``, as ``str.count`` counts them."""
+    at = text.find(value)
+    while at >= 0:
+        yield at
+        at = text.find(value, at + len(value))
 
 
 # A body counts as collapsed when its recorded size dwarfs its text: at least
@@ -3143,6 +3200,9 @@ def _sanitize_har_run(
     # Pass 1d: a network name or passphrase redacted on one surface and still
     # readable on another is offered for review.
     _flag_surviving_copies(result, collector)
+
+    # A flagged value every copy of which sits in a comment is labeled so.
+    _label_commented_only(result, collector)
 
     # Pass 1b replaced result's contents, so `log` is no longer the sanitized one.
     final_entries = result["log"].get("entries")
