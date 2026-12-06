@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-05
+
 ### Fixed
 
 - **Fewer Netgear firmware values are offered for review.** With `--patterns network-device`, lease durations
@@ -1739,6 +1741,7 @@ har-capture sanitize input.har --patterns custom-allowlist.json
 [0.19.0]: https://github.com/solentlabs/har-capture/compare/v0.18.0...v0.19.0
 [0.19.1]: https://github.com/solentlabs/har-capture/compare/v0.19.0...v0.19.1
 [0.19.2]: https://github.com/solentlabs/har-capture/compare/v0.19.1...v0.19.2
+[0.19.3]: https://github.com/solentlabs/har-capture/compare/v0.19.2...v0.19.3
 [0.2.0]: https://github.com/solentlabs/har-capture/compare/v0.1.2...v0.2.0
 [0.2.1]: https://github.com/solentlabs/har-capture/compare/v0.2.0...v0.2.1
 [0.2.2]: https://github.com/solentlabs/har-capture/compare/v0.2.1...v0.2.2
@@ -1766,4 +1769,4 @@ har-capture sanitize input.har --patterns custom-allowlist.json
 [0.8.2]: https://github.com/solentlabs/har-capture/compare/v0.8.1...v0.8.2
 [0.9.0]: https://github.com/solentlabs/har-capture/compare/v0.8.2...v0.9.0
 [0.9.1]: https://github.com/solentlabs/har-capture/compare/v0.9.0...v0.9.1
-[unreleased]: https://github.com/solentlabs/har-capture/compare/v0.19.2...HEAD
+[unreleased]: https://github.com/solentlabs/har-capture/compare/v0.19.3...HEAD
