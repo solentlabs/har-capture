@@ -168,10 +168,9 @@ def check_ci_passed_on_head() -> bool:
 
     Polls the GitHub check-runs API for HEAD; if any check is still
     in-progress, waits up to ``_CI_WAIT_TIMEOUT_S`` seconds with
-    progress feedback before giving up. The poll loop avoids the
-    "rerun the script in 30 seconds" papercut that surfaced during
-    the v0.8.1 / v0.8.2 releases — twice in the same session — where
-    a stale-read of an in-flight CI run forced a manual retry.
+    progress feedback before giving up. The poll loop means a
+    still-running CI check does not force a manual rerun of the
+    script.
     """
     print_info("Checking CI status on HEAD...")
 
@@ -364,30 +363,31 @@ def create_and_push_tag(version: str) -> bool:
 # Release-discipline audit (gates A + B + E)
 # =============================================================================
 #
-# Three reinforcing checks driven by the v0.8.1 → v0.8.3 case study, where
-# we cut three releases for what should have been one. The pattern across
-# all three: I (Claude) made decisions at the moment of "should I push?"
-# that violated rules I had just written down — the AI knowing-not-applying
-# flaw. Each individual check is rubber-stampable in isolation; the value
-# is the combination plus Ken's external sign-off, which is the only
-# component I cannot route around.
+# Three reinforcing checks against the failure where whoever runs the
+# release (often an AI assistant) knows the release rules but breaks them
+# at the moment of "should I push?" — splitting one release into several,
+# retrying past failures, calling a found problem "pre-existing". Each
+# check is rubber-stampable on its own; the value is the combination plus
+# the maintainer's sign-off, the one component the operator cannot route
+# around.
 #
 #   A. ``scan_for_anti_patterns`` — greps recent git log for known
 #      anti-pattern signatures ("pre-existing" framing, retry-past
-#      bypasses, deferral words). Reports findings. Catches naive-honest
-#      Claude. Brittle to phrasing-drift but cheap and high-signal on
-#      today's known modes.
+#      bypasses, deferral words). Reports findings. Brittle to phrasing
+#      drift but cheap and high-signal on the known modes.
 #   B. ``print_audit_checklist`` — prints a diff-grounded checklist on
 #      every invocation (including ``--dry-run``). Each question is tied
-#      to today's failure modes. Visibility-to-Ken is the actual gate;
-#      I answering "no" doesn't help if the answer is wrong.
-#   E. ``require_signoff`` — blocks tag-push on Ken typing a per-release
-#      phrase. The unfakeable component. Required only on real run, not
-#      dry-run. No bypass flag — auto-release contexts need a different
-#      code path.
+#      to a known failure mode. The maintainer reading it is the actual
+#      gate; the operator answering "no" doesn't help if the answer is
+#      wrong.
+#   E. ``require_signoff`` — blocks tag-push on the maintainer typing a
+#      per-release phrase. The unfakeable component. Required only on a
+#      real run, not dry-run. No bypass flag — auto-release contexts need
+#      a different code path.
 
 # Anti-pattern signatures. ``BLOCK`` aborts the release; ``WARN`` prints
-# a warning that's bundled into the checklist Ken reads before sign-off.
+# a warning that's bundled into the checklist the maintainer reads before
+# sign-off.
 _ANTI_PATTERN_SCANS: list[tuple[str, str, str]] = [
     (
         "BLOCK",
@@ -459,7 +459,8 @@ def scan_for_anti_patterns(repo_root: Path) -> tuple[list[str], list[str]]:
 
     Returns ``(blockers, warnings)``. ``blockers`` aborts the release
     unless ``--acknowledged "<reason>"`` is passed; ``warnings`` are
-    advisory and printed in the audit Ken reads before signing off.
+    advisory and printed in the audit the maintainer reads before
+    signing off.
     """
     log, _, _ = _commits_since_last_tag(repo_root)
     return scan_log_for_anti_patterns(log)
@@ -470,10 +471,10 @@ def print_audit_checklist(
 ) -> None:
     """Print the diff-grounded release-discipline audit on stdout.
 
-    Visibility to Ken is the actual gate — these questions are
-    rubber-stampable when self-graded but become harder to ignore
+    Visibility to the maintainer is the actual gate — these questions
+    are rubber-stampable when self-graded but become harder to ignore
     when tied to specific commit/diff context and printed in the
-    log Ken reads before sign-off.
+    log the maintainer reads before sign-off.
     """
     _, last_tag, count = _commits_since_last_tag(repo_root)
     files = (
@@ -504,11 +505,11 @@ def print_audit_checklist(
         if len(files) > 8:
             print(f"    … {len(files) - 8} more")
     print()
-    print("  Self-audit (Claude must have answered NO to each before push):")
+    print("  Self-audit (the operator must have answered NO to each before push):")
     print()
     print("    1. Did anything I'd frame as 'pre-existing' surface during this")
     print("       session? Every such item is in-scope for THIS release;")
-    print("       deferral requires Ken's explicit sign-off, not silence.")
+    print("       deferral requires the maintainer's explicit sign-off, not silence.")
     print()
     print("    2. Did I introduce duplication or hidden contracts in files I")
     print("       touched? docs/ARCHITECTURE.md § Code Organization: DRY non-negotiable.")
@@ -546,7 +547,7 @@ def check_signoff_phrase(target_version: str, response: str) -> bool:
 
 
 def require_signoff(target_version: str) -> bool:
-    """Block tag-push until Ken types the per-release authorization phrase.
+    """Block tag-push until the maintainer types the per-release authorization phrase.
 
     The phrase is intentionally short enough that it doesn't induce
     bypass-frustration but specific enough (per-version) that muscle
@@ -600,7 +601,7 @@ Workflow:
         help=(
             "Acknowledge a release-discipline BLOCKER and proceed anyway. "
             "REASON must explain why the blocker is acceptable for this "
-            "release. Does not bypass Ken's sign-off (E)."
+            "release. Does not bypass the maintainer's sign-off (E)."
         ),
     )
 

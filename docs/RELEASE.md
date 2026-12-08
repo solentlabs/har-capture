@@ -120,8 +120,7 @@ git push origin --delete <branch>
 git branch -d <branch>    # squash-merges need -D; verify first: git diff <branch-tip> main must be empty
 ```
 
-Orphaned remote branches have already cost an audit finding (see the 0.9.1 doc audit); deletion is part of the release
-process, not optional hygiene.
+Deletion is part of the release process, not optional hygiene: an orphaned remote branch is an audit finding.
 
 ## CHANGELOG Format
 

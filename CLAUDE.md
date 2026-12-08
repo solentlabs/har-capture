@@ -118,8 +118,7 @@ data that distinguishes candidate causes before theorizing.
 - **There is no such thing as a "pre-existing" issue.** Any issue that surfaces during your work is a current issue. The
   "pre- existing" framing is a way to deflect ownership and defer fixes — it has no legitimate use. This applies to test
   failures, doc drift, broken cross-references, malformed config files, stale comments, broken CI extractions, anything.
-  If you find it now, it's in scope now. `scripts/release.py` BLOCKS on this framing in commit messages for a reason:
-  the v0.8.1 → v0.8.3 case study where three releases shipped for what should have been one is the canonical instance.
+  If you find it now, it's in scope now. `scripts/release.py` blocks a release whose commit messages use this framing.
 
 - **Proactive diagnosis, not reactive.** The corollary to the rule above: surface every issue you find *up front* in the
   initial audit, not piecemeal as the user pushes for verification. "I found 10 cross-reference breakages and 3 doc
@@ -193,8 +192,6 @@ linked doc before acting.
 - **Restating instead of pointing.** When referencing an established rule, route to its authoritative doc — don't
   restate the content. Restated content drifts; today's restatement is tomorrow's stale copy.
 - **Reactive diagnosis + "pre-existing" deflection.** Finding issues only when pushed to verify, then framing them as
-  "pre-existing" to imply they weren't in scope. The 0.9.1 doc audit prep session catalogued ten such cases (renumbering
-  breakage, coverage drift, bare URLs, malformed YAML frontmatter, broken release.yml awk extraction, anchor typos,
-  stale hook version, mis-numbered rule in release.py audit, lint violations in my own new edits, orphan remote branch).
-  Every one should have been in the initial audit report, not surfaced reactively. The cost was paid in user trust —
-  re-earning it requires proactive surfacing next time.
+  "pre-existing" to imply they weren't in scope. Cross-reference breakage, coverage drift, malformed frontmatter, anchor
+  typos, stale hook versions, lint violations in your own edits and orphan remote branches all belong in the initial
+  audit report, not surfaced one at a time as the developer pushes for verification.

@@ -85,6 +85,13 @@ pytest --no-cov
 pytest tests/test_sanitization/test_html.py
 ```
 
+If the `pytest` entry point will not execute (seen under WSL), run it as a module: `.venv/bin/python3 -m pytest`.
+
+### README Images
+
+README images use absolute `https://raw.githubusercontent.com/solentlabs/har-capture/main/...` URLs. PyPI renders the
+README without the repository, so relative image paths break there.
+
 ### Pre-commit Hooks
 
 Pre-commit runs automatically on `git commit`. To run manually:
