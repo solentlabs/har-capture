@@ -3,8 +3,8 @@
 Covers the pure helpers — ``scan_log_for_anti_patterns`` (gate A's regex
 behaviour) and ``check_signoff_phrase`` / ``expected_signoff_phrase``
 (gate E's exact-match logic). Gate B (``print_audit_checklist``) is
-formatting-only; not exercised here because the value is what Ken
-sees, not what string-equality assertions catch.
+formatting-only; not exercised here because the value is what the
+maintainer sees, not what string-equality assertions catch.
 
 These helpers were extracted as pure functions specifically so this
 file could exist without git fixtures or stdin mocking — testability

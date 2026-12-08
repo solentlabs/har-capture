@@ -136,6 +136,11 @@ Names match exactly (case-insensitive), in the sanitizer and `validate` alike: `
 | `auto_redact_patterns` | string\[\] | Regex patterns for field names that trigger auto-redaction (100% confidence) |
 | `flag_patterns`        | string\[\] | Regex patterns for field names that trigger flagging (lower confidence)      |
 
+Field-name patterns are applied with `re.search(..., re.IGNORECASE)`, so a bare substring matches inside longer names:
+`user` alone hits `user_agent` and `powerUser`. Anchor with `\b`, remembering it does not fire between two word
+characters: `\bpass\b` misses `passphrase` and `userPass`. `\bpass` (leading boundary only) catches `password`,
+`passphrase` and `pass_field` without matching `bypass`. camelCase names such as `userPass` remain an accepted miss.
+
 **Schema: `tagValueList`**
 
 | Field         | Type       | Description                                                      |

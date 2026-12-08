@@ -53,6 +53,13 @@ without har-capture carrying any product-specific code.
    file is deleted. Even on crash — or when sanitization fails, which keeps the temp file and names it rather than lose
    the capture — the raw HAR lives in `/tmp`, not the user's working directory.
 
+1. **Record, don't interpret.** Capture keeps everything that lets a consumer reconstruct the target's behavior —
+   handshakes, salts, auth exchanges, redirects, cookies, script globals — and is permissive about what it accepts
+   (self-signed certificates, legacy TLS, malformed headers). Between failing fast and capturing with a warning, capture
+   wins: a noisy HAR is debuggable, a silently missing exchange is not. Derived output states evidence ("POST /login
+   with fields `username`, `password`; response sets cookie `session`"), never a classification ("form-post auth"); a
+   feature that must recognize a pattern to work belongs in the consumer that reads the capture.
+
 ## Code Organization
 
 The Design Constraints above govern *what* the system does. The principles below govern *where the logic lives*. They
